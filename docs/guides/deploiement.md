@@ -51,7 +51,11 @@ Tu dois voir `Applying migration 20261203120000_tasks.sql...` puis `Finished`.
 
 Sur iPhone, un lien dans un mail s'ouvre dans Safari, pas dans l'app installée. On ajoute donc un code au mail.
 
-1. **Authentication → Emails → Templates → Magic link**.
+Supabase envoie deux e-mails différents : **Confirm signup** la toute première fois (ton compte n'existe pas encore), puis **Magic link** les fois suivantes. Il faut donc modifier **les deux**, sinon ton premier mail n'aura pas de code.
+
+Pour chacun des deux modèles :
+
+1. **Authentication → Emails → Templates**, puis **Confirm signup** (et ensuite **Magic link**).
 2. Sujet : `Ton code Focus`
 3. Corps (remplace tout) :
 
@@ -59,6 +63,7 @@ Sur iPhone, un lien dans un mail s'ouvre dans Safari, pas dans l'app installée.
    <h2>Ton code Focus</h2>
    <p>Tape ce code dans l'app :</p>
    <p style="font-size:28px;font-weight:600;letter-spacing:4px">{{ .Token }}</p>
+   <p>Sur ordinateur, tu peux aussi <a href="{{ .ConfirmationURL }}">cliquer ici</a>.</p>
    <p>Il expire dans une heure. Si tu n'as rien demandé, ignore ce mail.</p>
    ```
 
@@ -124,3 +129,4 @@ Ton compte existe : personne d'autre ne doit pouvoir en créer.
 - [ ] Mets l'iPhone en **mode avion**, coche la tâche : elle est cochée, et le badge affiche « 1 modification en attente ».
 - [ ] Coupe le mode avion : le badge disparaît et la tâche est cochée sur le PC.
 - [ ] Ferme et rouvre l'app en mode avion : elle s'ouvre quand même.
+- [ ] Attends **plus d'une heure**, puis rouvre l'app en mode avion : elle s'ouvre toujours sur tes tâches (pas sur l'écran de connexion).
