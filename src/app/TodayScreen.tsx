@@ -1,11 +1,11 @@
 import { useDayTasks } from '../data/tasks';
 import type { Task } from '../data/types';
-import { localDate } from '../lib/dates';
 import { formatDayParts } from '../lib/format';
+import { useToday } from '../lib/useToday';
 import { TaskList } from './TaskList';
 
 export function TodayScreen({ onOpen }: { onOpen: (t: Task) => void }) {
-  const today = localDate();
+  const today = useToday();
   const tasks = useDayTasks(today);
   const { weekday, dayMonth } = formatDayParts(today);
   return (
