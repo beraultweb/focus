@@ -37,10 +37,12 @@
 ### Task 1: Repo, tooling, CI, GitHub
 
 **Files:**
+
 - Create: `package.json`, `tsconfig.json`, `tsconfig.node.json`, `vite.config.ts`, `index.html`, `src/main.tsx`, `src/App.tsx`, `src/test/setup.ts`, `src/App.test.tsx`, `eslint.config.js`, `.prettierrc`, `.env.example`, `LICENSE` (MIT, "Evan Berault"), `README.md`, `.github/workflows/ci.yml`, `.github/pull_request_template.md`
 - Modify: `.gitignore` (add `coverage/`, `dev-dist/`)
 
 **Interfaces:**
+
 - Produces: npm scripts `dev`, `build`, `preview`, `test` (`vitest run`), `lint`, `typecheck` (`tsc --noEmit`), `format`.
 
 - [ ] **Step 1:** Scaffold with `npm create vite@latest . -- --template react-ts` semantics (write files by hand if the folder is not empty), add Vitest (jsdom), Testing Library, ESLint (typescript-eslint, react-hooks), Prettier.
@@ -53,11 +55,13 @@
 ### Task 2: Encre design system in TypeScript
 
 **Files:**
+
 - Create: `design/encre/` (verbatim copy of the artifact's `project/` sources: `README.md`, `tokens.json`, `components/bundle.css`, `components/bundle.js`, `components/index.d.ts`, `components/*/preview.html`) — source of truth, not imported by the app.
 - Create: `scripts/build-tokens.ts`, `src/ui/encre/tokens.css` (generated, committed), `src/ui/encre/encre.css` (= `bundle.css` without the Google Fonts `@import`), `src/ui/encre/fonts.ts`, `src/ui/encre/Icon.tsx`, `src/ui/encre/components/<Name>.tsx` for the 17 components, `src/ui/encre/index.ts`, `src/ui/theme.ts`, `src/dev/Gallery.tsx`
 - Test: `src/ui/encre/encre.test.tsx`, `src/ui/theme.test.ts`, `scripts/build-tokens.test.ts`
 
 **Interfaces:**
+
 - Produces: named exports from `src/ui/encre` with exactly the props in `design/encre/components/index.d.ts` (`Icon, Button, IconButton, Badge, Chip, SegmentedControl, QuickAdd, SectionHeader, DayProgress, DeadlineTag, PriorityCard, TaskCard, HabitRow, StreakGrid, CoachMessage, FocusTimer, ReviewItem, TabBar` + their `*Props` types, `IconName`, `DeadlineLevel`).
 - Produces: `buildTokensCss(tokens: unknown): string`; `applyTheme(pref: 'system' | 'light' | 'dark'): () => void` (returns unsubscribe).
 
@@ -70,9 +74,11 @@
 ### Task 3: Supabase schema for tasks
 
 **Files:**
+
 - Create: `supabase/config.toml` (`npx supabase init`), `supabase/migrations/20261203120000_tasks.sql`, `supabase/tests/supabase-shim.sql`, `supabase/tests/tasks.test.ts`
 
 **Interfaces:**
+
 - Produces table `public.tasks`: `id uuid pk`, `user_id uuid not null default auth.uid() references auth.users on delete cascade`, `title text not null check (length(title) between 1 and 500)`, `note text`, `date date`, `time time`, `deadline_at timestamptz`, `needs_prep boolean not null default false`, `is_priority boolean not null default false`, `estimate_min int`, `status text not null default 'open' check (status in ('open','done','dropped'))`, `done_at timestamptz`, `position double precision not null default 0`, `recurrence jsonb`, `template_id uuid`, `created_at timestamptz not null default now()`, `updated_at timestamptz not null default now()`, `client_updated_at timestamptz not null`, `deleted_at timestamptz`. Index `(user_id, updated_at)`.
 - Produces trigger `tasks_lww` (BEFORE INSERT OR UPDATE): sets `updated_at = now()`; on UPDATE, if `NEW.client_updated_at < OLD.client_updated_at` returns `OLD` unchanged (stale write ignored).
 - RLS enabled; policies for `authenticated` select/insert/update/delete with `user_id = auth.uid()`; `alter publication supabase_realtime add table public.tasks`.
@@ -86,10 +92,12 @@
 ### Task 4: Local database and task repository
 
 **Files:**
+
 - Create: `src/data/types.ts`, `src/data/db.ts`, `src/data/tasks.ts`, `src/lib/dates.ts`, `src/lib/id.ts`
 - Test: `src/data/tasks.test.ts`, `src/lib/dates.test.ts`
 
 **Interfaces:**
+
 - Produces `type Task` (camelCase mirror of the table: `id, userId, title, note, date, time, deadlineAt, needsPrep, isPriority, estimateMin, status, doneAt, position, recurrence, templateId, createdAt, updatedAt, clientUpdatedAt, deletedAt`; dates as ISO strings, `date` as `'YYYY-MM-DD' | null`).
 - Produces `type OutboxEntry = { seq?: number; table: 'tasks'; rowId: string; queuedAt: string }`.
 - Produces `class FocusDB extends Dexie` with tables `tasks` (`id, date, status, updatedAt, deletedAt`), `outbox` (`++seq, rowId`), `meta` (`key`); `export const db`.
@@ -103,11 +111,13 @@
 ### Task 5: Supabase client and e-mail code sign-in
 
 **Files:**
+
 - Create: `src/auth/supabase.ts`, `src/auth/useSession.ts`, `src/auth/SignIn.tsx`
 - Test: `src/auth/SignIn.test.tsx`
 - Modify: `.env.example` (`VITE_SUPABASE_URL=`, `VITE_SUPABASE_ANON_KEY=`), `src/App.tsx` (show `SignIn` when no session)
 
 **Interfaces:**
+
 - Produces `supabase: SupabaseClient` (from `import.meta.env`; `auth.persistSession: true`); `useSession(): { session: Session | null; loading: boolean }`.
 - `SignIn` props: `{ client?: Pick<SupabaseClient, 'auth'> }` (defaults to `supabase`, injectable for tests).
 
@@ -118,10 +128,12 @@
 ### Task 6: Sync engine
 
 **Files:**
+
 - Create: `src/sync/mapping.ts`, `src/sync/push.ts`, `src/sync/pull.ts`, `src/sync/apply.ts`, `src/sync/realtime.ts`, `src/sync/engine.ts`, `src/sync/useSyncStatus.ts`
 - Test: `src/sync/sync.test.ts` (fake Supabase client: in-memory table, `upsert`, `select().gt().order()`, scripted failures)
 
 **Interfaces:**
+
 - Produces `toRow(t: Task): TaskRow` / `fromRow(r: TaskRow): Task` (snake_case ↔ camelCase).
 - Produces `pushOutbox(client, userId): Promise<{ pushed: number }>` — reads outbox in `seq` order, upserts current local rows in batches of 100 (`onConflict: 'id'`), deletes the outbox entries it sent only after success.
 - Produces `pullChanges(client): Promise<{ applied: number }>` — selects `updated_at > meta.lastPulledAt` ordered by `updated_at`, applies via `applyRemote`, stores the max `updated_at` as `meta.lastPulledAt`.
@@ -136,11 +148,13 @@
 ### Task 7: Phase 1 screens
 
 **Files:**
+
 - Create: `src/app/Shell.tsx` (TabBar: Aujourd'hui, Boîte, Habitudes, Focus, Bilan — the last three show « Arrive bientôt »), `src/app/TodayScreen.tsx`, `src/app/InboxScreen.tsx`, `src/app/AddTaskSheet.tsx`, `src/app/TaskSheet.tsx`, `src/app/SyncBadge.tsx`, `src/lib/format.ts`
 - Test: `src/app/today.test.tsx`, `src/lib/format.test.ts`
 - Modify: `src/App.tsx`
 
 **Interfaces:**
+
 - Consumes Task 2 components, Task 4 repository, Task 6 `useSyncStatus`.
 - Produces `formatDayTitle(date: string): string` (« Jeudi 3 décembre »), `formatDuration(min: number): string` (« 25 min », « 1 h 15 »).
 
@@ -151,6 +165,7 @@
 ### Task 8: PWA, deployment and devices
 
 **Files:**
+
 - Create: `src/sw.ts` (Workbox precache of the build + runtime cache for fonts; empty `push` handler placeholder is NOT added — phase 3), `public/logo.svg`, `pwa-assets.config.ts`, `docs/guides/deploiement.md` (French, step by step), `.github/workflows/keepalive.yml`
 - Modify: `vite.config.ts` (VitePWA `strategies: 'injectManifest'`, manifest: `name: 'Focus'`, `short_name: 'Focus'`, `lang: 'fr'`, `display: 'standalone'`, `start_url: '/'`, `background_color`/`theme_color` from `surface-000` light), `index.html` (`apple-mobile-web-app-capable`, `apple-mobile-web-app-status-bar-style=black-translucent`, `apple-touch-icon`, `viewport-fit=cover`), `README.md` (screenshot, features, architecture diagram, self-hosting section)
 

@@ -6,6 +6,7 @@
 ## 1. Intention
 
 Evan utilise Structured pour planifier ses journées, mais :
+
 - il ne l'a pas sur son PC Windows et la synchro entre appareils est mauvaise ;
 - Structured ne gère qu'une timeline : pas de tâches sans heure, pas d'habitudes ni de routines.
 
@@ -14,6 +15,7 @@ Surtout, **Evan procrastine**. Ce qui le fait passer à l'action : une vraie dea
 Second objectif (ajouté) : le code est **open source sur GitHub** (compte `beraultweb`) pour le CV d'Evan et pour qu'il apprenne GitHub (branches, PR, CI, issues, releases).
 
 ### Journée type
+
 - **Matin :** ouvrir l'app → les 3 priorités du jour d'abord, puis les autres tâches et les habitudes.
 - **Journée :** cocher depuis l'iPhone surtout ; recevoir des rappels qui insistent ; lancer des sessions focus.
 - **Soir :** voir ce qui est accompli (%, temps de focus, séries), ce qui ne l'est pas, décider pour chaque tâche non faite, planifier demain.
@@ -21,6 +23,7 @@ Second objectif (ajouté) : le code est **open source sur GitHub** (compte `bera
 ## 2. Objectifs, non-objectifs, anti-objectifs
 
 **Objectifs**
+
 - Disponible partout et synchronisé : Chrome Windows, Mac, iPhone, iPad. Une modification apparaît ailleurs en quelques secondes.
 - Gratuit : uniquement des offres gratuites. Seule exception tolérée : un coach IA optionnel à quelques centimes par mois, désactivé par défaut.
 - Tâches avec ou sans date, avec ou sans heure, avec échéance précise (« avant 14 h »).
@@ -33,11 +36,13 @@ Second objectif (ajouté) : le code est **open source sur GitHub** (compte `bera
 - Dépôt GitHub public propre : README, licence, CI, aucun secret.
 
 **Non-objectifs**
+
 - Pas d'app iPhone native (compte Apple Developer payant).
 - Pas de multi-utilisateurs ni de collaboration. **L'app est pour Evan seul** ; le code est public et chacun peut déployer **sa propre copie** avec son propre Supabase en suivant le README. Pas d'instance publique avec inscriptions. (Plus tard : partage en lecture des priorités avec une personne de confiance, phase 5.)
 - Pas de synchro Google Agenda / Structured.
 
 **Anti-objectifs** (échec même si « ça marche »)
+
 - Des rappels qu'on apprend à ignorer : seules les tâches **prioritaires** ou **avec échéance** insistent.
 - Une app lente : ajouter ou cocher en plus de 2–3 tapotements = échec.
 - Des tâches non faites reportées **en silence**.
@@ -57,24 +62,29 @@ Second objectif (ajouté) : le code est **open source sur GitHub** (compte `bera
 ## 4. Approches considérées
 
 ### Plateforme (décidée par Evan avant cette session)
+
 - **A. PWA + serveur gratuit** ✅ choisie : une seule app, gratuite, installable partout.
 - B. App iOS native + web app : blocage plus solide, mais 99 $/an et deux apps. Rejetée (pas gratuite).
 - C. Assembler des apps gratuites existantes : versions bridées, pas de coach, rappels qui n'insistent pas. Rejetée.
 
 ### Où vivent les données sur l'appareil (choisie par Evan dans cette session)
+
 - **1. Local d'abord + synchronisation** ✅ choisie : l'app lit/écrit dans une base locale (IndexedDB) ; une file d'attente pousse vers Supabase dès que le réseau est là ; Supabase Realtime ramène les changements des autres appareils. Ouverture instantanée, vrai hors ligne. Coût : ~1 jour de plus sur le socle ; conflit hors ligne sur une même ligne = « la dernière modification gagne ».
 - 2. Supabase source unique + cache : plus simple, mais cocher hors ligne fragile et ouverture dépendante du réseau.
 - 3. Moteur de synchro tiers (PowerSync, ElectricSQL) : un service de plus, offre gratuite limitée.
 
 ### Hébergeur **[choix Claude, à valider]**
+
 **Vercel** : se branche sur GitHub en deux clics et crée un aperçu par PR, idéal pour apprendre le flux PR. Cloudflare Pages aurait aussi convenu.
 
 ### Intégration du design system Encre **[choix Claude]**
+
 Encre (artifact claude.ai « Encre », créé par Evan) fournit tokens, CSS et 17 composants React sur `window.Encre`. Les sources du dossier `project/` de l'artifact (README, `tokens.json`, `components/bundle.css`, `bundle.js`, `index.d.ts`, aperçus) ont été récupérées ; seules ces sources, écrites pour Evan, sont publiées sous MIT, pas les fichiers propres au type d'artifact. On **porte ces composants en TypeScript dans le dépôt** (`src/ui/encre/`) plutôt que de charger le bundle tel quel : typage, tests, code lisible sur GitHub. Le rendu doit rester identique aux aperçus de l'artifact. Les polices Fraunces et DM Sans (licence OFL) sont **auto-hébergées** (`@fontsource`) pour le hors ligne.
 
 ## 5. Ce qui est décidé
 
 ### 5.1 Pile technique
+
 - **Front :** React + TypeScript + Vite, PWA via `vite-plugin-pwa` en mode `injectManifest` (service worker sur mesure pour gérer `push` et `notificationclick`). Routage simple par onglets.
 - **Données locales :** Dexie (IndexedDB) + `useLiveQuery` pour des écrans réactifs. **[choix Claude]**
 - **Back :** Supabase gratuit : Auth (lien magique e-mail), Postgres avec RLS, Realtime, Edge Functions (Deno), `pg_cron` + `pg_net`.
@@ -84,10 +94,12 @@ Encre (artifact claude.ai « Encre », créé par Evan) fournit tokens, CSS et 1
 - **Qualité :** ESLint + Prettier + `tsc --noEmit`.
 
 ### 5.2 Mono-utilisateur et auto-hébergement
+
 - Connexion par e-mail : le mail contient **un lien magique et un code à 6 chiffres**. Sur iPhone, un lien tapé dans Mail s'ouvre dans Safari et non dans l'app installée, donc dans l'app on saisit le code. **[choix Claude]** Après la création de son compte, l'utilisateur **désactive les inscriptions** dans Supabase (étape du guide). Toutes les tables ont `user_id` et une politique RLS `user_id = auth.uid()`.
 - Le README explique comment déployer sa propre copie : créer un projet Supabase, appliquer les migrations (`supabase db push`), définir les secrets, déployer sur Vercel.
 
 ### 5.3 Modèle de données **[choix Claude, détails ajustables]**
+
 Toutes les tables : `id uuid` généré **côté client**, `user_id`, `updated_at` (serveur), `client_updated_at` (appareil), `deleted_at` (suppression douce, nécessaire à la synchro).
 
 - `tasks` : `title`, `note`, `date` (date locale `YYYY-MM-DD`, nulle = boîte de réception), `time` (heure prévue, optionnelle), `deadline_at` (timestamptz, optionnelle ; si `date` est vide à la création, `date` = jour de l'échéance), `needs_prep` (« À préparer la veille »), `is_priority`, `estimate_min`, `status` (`open` | `done` | `dropped`), `done_at`, `position`, `recurrence` (jsonb : `{freq: 'daily'|'weekly', days?: [1..7], interval?}`), `template_id` (pour une occurrence de tâche récurrente).
@@ -105,12 +117,14 @@ Toutes les tables : `id uuid` généré **côté client**, `user_id`, `updated_a
 **Règle des 3 priorités :** appliquée dans l'app (une 4e étoile déclenche un message du coach au lieu d'être ajoutée) ; un trigger Postgres refuse une 4e priorité ouverte pour une même date en filet de sécurité.
 
 ### 5.4 Synchronisation
+
 - Écriture : l'app écrit dans Dexie et ajoute une entrée à une table `outbox`. Un « pousseur » vide l'outbox par `upsert` vers Supabase quand le réseau est disponible (événement `online`, retour au premier plan, intervalle court).
 - « La dernière modification gagne » : un trigger serveur ignore un upsert dont `client_updated_at` est plus ancien que la ligne existante.
 - Lecture : au démarrage et au retour du réseau, on récupère les lignes `updated_at > dernier_pull`. En direct, un abonnement Realtime applique les changements dans Dexie.
 - Un indicateur discret montre « hors ligne » / « N modifications en attente ».
 
 ### 5.5 Écrans (onglets Encre : Aujourd'hui, Boîte, Habitudes, Focus, Bilan ; Réglages depuis l'en-tête)
+
 - **Aujourd'hui :** en-tête du jour, `DayProgress`, bloc « Priorités » (3 `PriorityCard`, les vides en pointillés), `CoachMessage` du moment, tâches du jour groupées (À tout moment / Matin / Après-midi / Soir), puis habitudes groupées par routine (`HabitRow`), puis une section repliable **« À venir »** : les tâches avec échéance dans les 7 prochains jours qui ne sont pas planifiées aujourd'hui (non comptées dans le %), pour voir ce qui arrive (demande d'Evan). Bouton flottant « Lancer un focus » + bouton « + » d'ajout.
 - **Ajout rapide :** feuille `QuickAdd` avec clavier ouvert + `Chip` de date (Aujourd'hui, Ce soir, Demain, Un jour → boîte). Taper + Entrée = 2 tapotements. Détails (note, échéance, durée, récurrence) dans une fiche optionnelle.
 - **Boîte de réception :** tâches sans date ; glisser/tapoter pour planifier.
@@ -124,6 +138,7 @@ Toutes les tables : `id uuid` généré **côté client**, `user_id`, `updated_a
 **Tâches non faites d'un jour passé** : elles ne bougent pas toutes seules. Si le bilan d'hier n'a pas été fait, l'écran Aujourd'hui affiche en haut « Bilan d'hier à terminer » avec les tâches concernées. **[choix Claude]**
 
 ### 5.6 Rappels qui insistent
+
 Envoyés **par le serveur** (pour arriver app fermée) : `pg_cron` appelle chaque minute une Edge Function `send-reminders` qui calcule les rappels dus, vérifie l'état de la tâche **au moment de l'envoi**, respecte les heures de silence, envoie le Web Push et note l'envoi dans `reminder_log`.
 
 - **Tâches prioritaires ou avec échéance** — paliers (alignés sur `DeadlineTag` : calm → soon → now → late) :
@@ -142,19 +157,23 @@ Envoyés **par le serveur** (pour arriver app fermée) : `pg_cron` appelle chaqu
 - Le texte vient du coach (même catalogue que dans l'app), le ton monte avec le palier.
 
 ### 5.7 Coach
+
 - **Par défaut, sans IA :** catalogue de messages écrits à l'avance, variés (plusieurs variantes par situation, tirées sans répétition immédiate), déclenchés par des règles : matin, priorité pas commencée, échéance proche, série en danger, session terminée, bilan du soir, 4e priorité refusée. Le catalogue est partagé entre l'app et les Edge Functions (`supabase/functions/_shared/coach/`).
 - **Coach IA (phase 5, optionnel, désactivé par défaut) :** Edge Function `coach-ai` derrière une interface de fournisseur interchangeable ; clé uniquement dans les secrets Supabase. Fournisseur choisi par Evan en phase 5 (Claude ou Gemini gratuit).
 
 ### 5.8 Focus et blocage
+
 - La session est enregistrée dans `focus_sessions` (avec `ends_at`) : elle reprend correctement si l'app est fermée, et les autres appareils/l'extension la voient.
 - Fin de session : le coach demande « Qu'as-tu accompli ? » (note libre + cocher les tâches).
 - **iPhone/iPad :** au lancement, l'app ouvre `shortcuts://run-shortcut?name=<ios_shortcut_name>&input=text&text=<minutes>`. Le Raccourci active un mode Concentration (liste blanche d'apps) pour N minutes puis revient à l'app. Guide pas à pas dans `docs/guides/`.
 - **Chrome (Windows/Mac) :** extension Manifest V3 dans `extension/`, `declarativeNetRequest` : pendant une session active, tout est bloqué sauf la liste blanche (+ le domaine de l'app). L'extension s'authentifie avec un **jeton d'extension** (généré dans Réglages) auprès d'une Edge Function `focus-status` qui renvoie `{active, ends_at, whitelist}` ; elle interroge toutes les 30 s et via une alarme. Elle s'installe « non empaquetée » (mode développeur de Chrome), car publier sur le Chrome Web Store est payant. **[choix Claude]** Limite : ne bloque pas les applications de bureau (suggestion de bloqueur gratuit dans le guide).
 
 ### 5.9 Pause Supabase gratuite
+
 Un workflow GitHub Actions planifié (tous les 3 jours) appelle l'API du projet pour le garder actif. Limite connue : GitHub désactive les workflows planifiés d'un dépôt public après 60 jours sans commit — le README le signale. **[choix Claude]**
 
 ### 5.10 Dépôt GitHub et open source **[choix Claude]**
+
 - Licence **MIT**. Code, commentaires et messages de commit en anglais ; **README en anglais avec une section en français** ; interface en français.
 - Structure : `src/` (app), `src/ui/encre/` (design system), `supabase/` (migrations, fonctions), `extension/`, `docs/` (specs, plans, guides).
 - Secrets : `.env*` ignorés, `.env.example` documenté ; scan de secrets (gitleaks) dans la CI ; « push protection » GitHub activée.
@@ -164,18 +183,20 @@ Un workflow GitHub Actions planifié (tous les 3 jours) appelle l'API du projet 
 
 ## 6. Phases et critère de fin
 
-1. **Socle** — dépôt GitHub + CI, PWA installable, Supabase (auth lien magique, schéma, RLS), Encre porté, déploiement Vercel, synchro local-first. Tâches simples : créer, cocher, supprimer, synchro entre appareils. *Fini quand* : l'app est installée sur l'iPhone et le PC d'Evan, une tâche cochée sur l'un apparaît sur l'autre en quelques secondes, et on peut cocher hors ligne.
-2. **Cœur quotidien** — écran Aujourd'hui complet, 3 priorités, échéances, boîte de réception, tâches récurrentes, habitudes et routines avec séries, barre de progression. *Fini quand* : Evan peut vivre sa journée dans l'app sans Structured.
-3. **Rappels** — Web Push, onboarding iPhone, rappels simples, rappels qui insistent, heures de silence, réglage d'insistance, coach à règles. *Fini quand* : une priorité avec échéance déclenche la série de rappels sur l'iPhone et elle s'arrête quand on coche.
-4. **Focus** — minuteur, sessions enregistrées, Raccourci iOS + mode Concentration, extension Chrome. *Fini quand* : une session lancée bloque les distractions sur iPhone et dans Chrome, et son temps apparaît dans les stats.
+1. **Socle** — dépôt GitHub + CI, PWA installable, Supabase (auth lien magique, schéma, RLS), Encre porté, déploiement Vercel, synchro local-first. Tâches simples : créer, cocher, supprimer, synchro entre appareils. _Fini quand_ : l'app est installée sur l'iPhone et le PC d'Evan, une tâche cochée sur l'un apparaît sur l'autre en quelques secondes, et on peut cocher hors ligne.
+2. **Cœur quotidien** — écran Aujourd'hui complet, 3 priorités, échéances, boîte de réception, tâches récurrentes, habitudes et routines avec séries, barre de progression. _Fini quand_ : Evan peut vivre sa journée dans l'app sans Structured.
+3. **Rappels** — Web Push, onboarding iPhone, rappels simples, rappels qui insistent, heures de silence, réglage d'insistance, coach à règles. _Fini quand_ : une priorité avec échéance déclenche la série de rappels sur l'iPhone et elle s'arrête quand on coche.
+4. **Focus** — minuteur, sessions enregistrées, Raccourci iOS + mode Concentration, extension Chrome. _Fini quand_ : une session lancée bloque les distractions sur iPhone et dans Chrome, et son temps apparaît dans les stats.
 5. **Bilan et suite** — bilan du soir, planifier demain, statistiques simples. Puis options : coach IA, vue timeline, partage en lecture.
 
 Evan voit l'app tourner à la fin de chaque phase avant de passer à la suivante.
 
 ## 7. Laissé au constructeur
+
 Structure fine du code, bibliothèques secondaires, détails du schéma (index, noms), stratégie de tests, découpage des PR, textes du coach (en respectant le ton Encre), icônes et écran de démarrage de la PWA.
 
 ## 8. À décider plus tard (à demander à Evan au bon moment)
+
 - **Phase 3 :** heures par défaut (rappel du matin, début d'après-midi, bilan du soir, heures de silence).
 - **Phase 4 :** liste blanche du mode focus (apps iPhone, sites Chrome) et nom du Raccourci.
 - **Phase 5 :** fournisseur du coach IA.
