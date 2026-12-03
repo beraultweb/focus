@@ -7,6 +7,7 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'supabase/tests/**/*.test.ts'],
     globals: true,
+    env: { TZ: 'Europe/Paris' },
     setupFiles: ['./src/test/setup.ts'],
   },
 });
