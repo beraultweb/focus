@@ -1,0 +1,34 @@
+{
+  "v": 3,
+  "layout": "files",
+  "createdOnFiles": {
+    "v": 1,
+    "at": "2026-12-03T19:41:05Z"
+  },
+  "title": "Encre",
+  "namespace": "Encre",
+  "libraries": [
+    {
+      "name": "react",
+      "version": "18"
+    },
+    {
+      "name": "react-dom",
+      "version": "18"
+    }
+  ],
+  "sections": {},
+  "groups": [],
+  "assetGroups": {},
+  "blobs": {},
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "lastChange": {
+    "by": "Evan",
+    "at": "2026-12-03T20:30:00Z",
+    "via": "Cowork",
+    "note": "Adapté à l'app Focus : thème sombre, 10 composants ajoutés, PlanCard retiré, documentation en français."
+  }
+}

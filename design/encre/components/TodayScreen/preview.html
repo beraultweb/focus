@@ -1,0 +1,37 @@
+<!-- @dsCard group="Écrans" height=1240 page=true subtitle="Assemblage de référence, pas un composant" -->
+<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>TodayScreen — aperçu</title></head>
+<body>
+<div id="root"></div>
+<script>
+  var E = window.Encre, h = React.createElement;
+  function Demo() {
+    var s = React.useState({ p1: false, p2: true, t1: false, t2: true, h1: true, h2: false });
+    var d = s[0], set = s[1];
+    function t(k){ return function(){ var n = Object.assign({}, d); n[k] = !n[k]; set(n); }; }
+    var keys = Object.keys(d), done = keys.filter(function(k){ return d[k]; }).length;
+    return h('div', { className: 'en-screen' },
+      h('div', { className: 'en-screen-head' }, h(E.IconButton, { label: 'Menu', icon: 'menu' }), h(E.IconButton, { label: 'Ajouter une tâche', icon: 'plus' })),
+      h('div', { className: 'en-screen-day' }, h('h1', null, 'Jeudi'), h('p', null, '3 décembre')),
+      h(E.DayProgress, { done: done, total: keys.length }),
+      h('h2', { className: 'en-block-title' }, 'Priorités'),
+      h('div', { className: 'en-stack-3' },
+        h(E.PriorityCard, { rank: 1, title: 'Envoyer le rapport à Solubat', deadline: 'avant 14 h', deadlineLevel: 'soon', done: d.p1, onToggle: t('p1') }),
+        h(E.PriorityCard, { rank: 2, title: 'Réviser le partiel de réseaux', done: d.p2, onToggle: t('p2') }),
+        h(E.PriorityCard, { rank: 3, empty: true })),
+      h(E.CoachMessage, { tone: 'insist', actions: [{ label: 'Lancer 25 min' }] }, 'Le rapport est pour 14 h. Un premier jet maintenant, et l\'après-midi est libre.'),
+      h(E.SectionHeader, { label: 'Après-midi', count: 2, icon: 'sun', tone: 'accent', onAdd: function(){} }),
+      h('div', { className: 'en-stack' },
+        h(E.TaskCard, { title: 'Répondre aux mails', duration: '15 min', icon: 'todo', done: d.t1, onToggle: t('t1') }),
+        h(E.TaskCard, { title: 'Appeler le garage', duration: '5 min', icon: 'todo', done: d.t2, onToggle: t('t2') })),
+      h(E.SectionHeader, { label: 'Habitudes', count: 2, icon: 'repeat' }),
+      h('div', { className: 'en-stack' },
+        h(E.HabitRow, { title: 'Lire 20 pages', icon: 'book', streak: 12, week: [1,1,1,1,1,1,0], done: d.h1, onToggle: t('h1') }),
+        h(E.HabitRow, { title: 'Courir', icon: 'run', streak: 3, week: [1,null,1,null,1,null,0], done: d.h2, onToggle: t('h2') })),
+      h('div', { className: 'en-screen-tab' }, h(E.TabBar, { active: 'today', items: [{ id: 'today', label: "Aujourd'hui", icon: 'calendar' }, { id: 'inbox', label: 'Boîte', icon: 'inbox' }, { id: 'habits', label: 'Habitudes', icon: 'repeat' }, { id: 'focus', label: 'Focus', icon: 'focus' }, { id: 'review', label: 'Bilan', icon: 'chart', dot: true }] })));
+  }
+  ReactDOM.createRoot(document.getElementById('root')).render(h(Demo));
+</script>
+</body>
+</html>
