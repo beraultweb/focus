@@ -2,7 +2,7 @@
 
 Ce guide crée **ta** copie de Focus : ta base de données Supabase et ton site sur Vercel. Tout est gratuit. Compte environ 30 minutes.
 
-Ce dont tu as besoin : un compte GitHub, un e-mail, ton iPhone et ton PC.
+Ce dont tu as besoin : un compte GitHub, ton iPhone et ton PC. Tu vas créer trois comptes gratuits : Supabase, Resend et Vercel.
 
 > 🔐 **Deux clés, deux règles.**
 >
@@ -51,13 +51,37 @@ Réponds `Y` à la confirmation. Si un mot de passe est demandé, c'est celui de
 
 Sur iPhone, un lien dans un mail s'ouvre dans Safari, pas dans l'app installée. On ajoute donc un code au mail.
 
-Supabase envoie deux e-mails différents : **Confirm signup** la toute première fois (ton compte n'existe pas encore), puis **Magic link** les fois suivantes. Il faut donc modifier **les deux**, sinon ton premier mail n'aura pas de code.
+Supabase ne laisse modifier les e-mails qu'avec ton propre service d'envoi (SMTP). On utilise **Resend**, gratuit. Sans nom de domaine à toi, Resend n'envoie qu'à l'adresse de ton compte Resend : pour une app perso, c'est parfait.
 
-Pour chacun des deux modèles :
+### 3a. Créer la clé Resend
 
-1. **Authentication → Emails → Templates**, puis **Confirm signup** (et ensuite **Magic link**).
-2. Sujet : `Ton code Focus`
-3. Corps (remplace tout) :
+1. Va sur [resend.com](https://resend.com) → **Sign up** → **Continue with GitHub**.
+2. Note l'e-mail de ton compte Resend : **c'est avec celui-là que tu te connecteras à Focus**.
+3. **API Keys → Create API Key** : Name `focus-supabase`, Permission **Sending access**, Domain **All domains** → **Add**.
+4. Copie la clé (`re_…`) : elle ne s'affiche qu'une fois. Elle est **privée**.
+
+### 3b. Brancher Resend dans Supabase
+
+**Authentication → Emails → Set up SMTP**, active **Enable custom SMTP** :
+
+| Champ                | Valeur                  |
+| -------------------- | ----------------------- |
+| Sender email address | `onboarding@resend.dev` |
+| Sender name          | `Focus`                 |
+| Host                 | `smtp.resend.com`       |
+| Port number          | `465`                   |
+| Username             | `resend`                |
+| Password             | ta clé `re_…`           |
+
+**Save changes**.
+
+### 3c. Mettre le code dans les deux e-mails
+
+Supabase envoie deux e-mails différents : **Confirm sign up** la toute première fois (ton compte n'existe pas encore), puis **Magic link** les fois suivantes. Modifie **les deux** :
+
+1. **Authentication → Emails**, puis **Confirm sign up** (et ensuite **Magic link**).
+2. Subject : `Ton code Focus`
+3. Body, onglet **Source** (remplace tout) :
 
    ```html
    <h2>Ton code Focus</h2>
@@ -68,8 +92,6 @@ Pour chacun des deux modèles :
    ```
 
 4. **Save**.
-
-> Le service d'e-mail gratuit de Supabase envoie peu de mails par heure. Pour une seule personne, ça suffit.
 
 ## 4. Déployer sur Vercel
 
