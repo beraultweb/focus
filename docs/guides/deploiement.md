@@ -39,13 +39,13 @@ npx supabase login
 npx supabase link --project-ref TON_REFERENCE_ID
 ```
 
-Le mot de passe demandé est celui de la base (étape 1). Enfin :
+Enfin, crée les tables **dans ton projet en ligne** (sans `--remote`, l'outil cherche une base locale qui demande Docker) :
 
 ```bash
-npx supabase db push
+npx supabase db push --remote
 ```
 
-Tu dois voir `Applying migration 20261203120000_tasks.sql...` puis `Finished`.
+Réponds `Y` à la confirmation. Si un mot de passe est demandé, c'est celui de la base (étape 1). Tu dois voir `Applying migration 20261203120000_tasks.sql...` puis `Finished`.
 
 ## 3. Le code à 6 chiffres dans l'e-mail
 

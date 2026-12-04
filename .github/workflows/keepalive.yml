@@ -21,8 +21,14 @@ jobs:
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           test -n "$SUPABASE_URL" || { echo "Set the SUPABASE_URL repository secret"; exit 1; }
-          curl --fail --silent --show-error \
+          # Without a signed-in user, Postgres refuses the read (RLS + grants): a 401 with the
+          # Postgres code 42501 still proves the database woke up and answered.
+          code=$(curl --silent --output body.json --write-out '%{http_code}' \
             -H "apikey: $SUPABASE_ANON_KEY" \
-            "$SUPABASE_URL/rest/v1/tasks?select=id&limit=1"
-          echo
-          echo "Supabase answered."
+            "$SUPABASE_URL/rest/v1/tasks?select=id&limit=1")
+          cat body.json; echo
+          if [ "$code" = 200 ] || { [ "$code" = 401 ] && grep -q '"42501"' body.json; }; then
+            echo "Supabase answered (HTTP $code)."
+          else
+            echo "Unexpected answer from Supabase (HTTP $code)"; exit 1
+          fi
