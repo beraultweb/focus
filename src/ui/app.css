@@ -1,0 +1,130 @@
+/* App-level styles built on Encre tokens. */
+html,
+body,
+#root {
+  min-height: 100%;
+}
+.app-headline {
+  font-family: var(--font-display);
+  font-size: 32px;
+  line-height: 38px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  margin: var(--space-6) 0 var(--space-2);
+}
+.app-muted {
+  color: var(--ink-muted);
+  font-size: 15px;
+  line-height: 22px;
+  margin: 0;
+}
+.app-error {
+  color: var(--danger);
+  font-size: 15px;
+  line-height: 22px;
+  margin: 0;
+}
+.app-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+}
+.app-field input {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--ink);
+  background: var(--surface-100);
+  border: 0;
+  border-radius: var(--radius-sm);
+  padding: var(--space-3) var(--space-4);
+  box-shadow: var(--shadow-card);
+}
+.app-field input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.app-signin {
+  padding-top: calc(env(safe-area-inset-top) + var(--space-6));
+}
+.app-shell {
+  padding-top: calc(env(safe-area-inset-top) + var(--space-4));
+  padding-bottom: calc(env(safe-area-inset-bottom) + 120px);
+}
+.app-shell .en-screen-head {
+  min-height: 48px;
+}
+.app-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.app-empty {
+  color: var(--ink-muted);
+  font-size: 15px;
+  line-height: 22px;
+  text-align: center;
+  margin: var(--space-5) 0;
+}
+.app-sync {
+  margin: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ink-muted);
+  background: var(--surface-200);
+  border-radius: var(--radius-pill);
+  padding: var(--space-1) var(--space-3);
+}
+.app-tabbar {
+  position: fixed;
+  left: var(--space-4);
+  right: var(--space-4);
+  bottom: calc(env(safe-area-inset-bottom) + var(--space-4));
+  max-width: 368px;
+  margin: 0 auto;
+  z-index: 10;
+}
+.app-chips {
+  display: flex;
+  gap: var(--space-2);
+  overflow-x: auto;
+  padding: var(--space-1) 0;
+}
+.app-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.32);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 20;
+}
+.app-sheet {
+  width: 100%;
+  max-width: 400px;
+  background: var(--surface-100);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  box-shadow: var(--shadow-float);
+  padding: var(--space-4) var(--space-4) calc(env(safe-area-inset-bottom) + var(--space-5));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.app-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.app-sheet-title {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

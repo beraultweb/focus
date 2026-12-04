@@ -10,5 +10,5 @@
     "noEmit": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["vite.config.ts", "scripts", "supabase/tests"]
+  "include": ["vite.config.ts", "pwa-assets.config.ts", "scripts", "supabase/tests"]
 }
