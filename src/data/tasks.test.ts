@@ -1,0 +1,55 @@
+import 'fake-indexeddb/auto';
+import { db } from './db';
+import { createTask, deleteTask, listDayTasks, listInboxTasks, toggleTask } from './tasks';
+
+beforeEach(async () => {
+  await db.delete();
+  await db.open();
+});
+
+test('createTask stores the task and one outbox entry', async () => {
+  const t = await createTask({ title: 'Appeler la banque', date: '2026-12-03' });
+  expect(await db.tasks.get(t.id)).toMatchObject({
+    title: 'Appeler la banque',
+    status: 'open',
+    isPriority: false,
+  });
+  const outbox = await db.outbox.toArray();
+  expect(outbox).toHaveLength(1);
+  expect(outbox[0]).toMatchObject({ table: 'tasks', rowId: t.id });
+});
+
+test('toggleTask sets done with doneAt, then back to open', async () => {
+  const t = await createTask({ title: 'A', date: '2026-12-03' });
+  await toggleTask(t.id);
+  const done = await db.tasks.get(t.id);
+  expect(done?.status).toBe('done');
+  expect(done?.doneAt).toEqual(expect.any(String));
+  expect(done!.clientUpdatedAt >= t.clientUpdatedAt).toBe(true);
+  await toggleTask(t.id);
+  const open = await db.tasks.get(t.id);
+  expect(open?.status).toBe('open');
+  expect(open?.doneAt).toBeNull();
+  expect(await db.outbox.count()).toBe(3);
+});
+
+test('lists exclude deleted tasks', async () => {
+  const keep = await createTask({ title: 'Keep', date: '2026-12-03' });
+  const gone = await createTask({ title: 'Gone', date: '2026-12-03' });
+  await deleteTask(gone.id);
+  expect((await db.tasks.get(gone.id))?.deletedAt).toEqual(expect.any(String));
+  expect((await listDayTasks('2026-12-03')).map((t) => t.id)).toEqual([keep.id]);
+});
+
+test('listDayTasks returns only that date, ordered by position', async () => {
+  const a = await createTask({ title: 'A', date: '2026-12-03' });
+  await createTask({ title: 'Other day', date: '2026-12-04' });
+  const b = await createTask({ title: 'B', date: '2026-12-03' });
+  expect((await listDayTasks('2026-12-03')).map((t) => t.id)).toEqual([a.id, b.id]);
+});
+
+test('inbox lists tasks with no date', async () => {
+  const someday = await createTask({ title: 'Un jour', date: null });
+  await createTask({ title: 'Today', date: '2026-12-03' });
+  expect((await listInboxTasks()).map((t) => t.id)).toEqual([someday.id]);
+});
