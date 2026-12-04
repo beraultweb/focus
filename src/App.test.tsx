@@ -10,7 +10,7 @@ vi.mock('./sync/engine', () => ({ startSync: vi.fn(() => stopSync) }));
 const mockedSession = vi.mocked(useSession);
 
 test('signed-in user lands on today', () => {
-  mockedSession.mockReturnValue({ session: { user: { id: 'u1' } } as never, loading: false });
+  mockedSession.mockReturnValue({ userId: 'u1', loading: false });
   const { unmount } = render(<App />);
   expect(screen.getByRole('button', { name: /aujourd'hui/i })).toHaveAttribute(
     'aria-current',
@@ -22,7 +22,7 @@ test('signed-in user lands on today', () => {
 });
 
 test('signed-out user sees the sign-in screen', () => {
-  mockedSession.mockReturnValue({ session: null, loading: false });
+  mockedSession.mockReturnValue({ userId: null, loading: false });
   render(<App />);
   expect(screen.getByRole('button', { name: 'Recevoir un code' })).toBeInTheDocument();
 });

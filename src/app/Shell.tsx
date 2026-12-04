@@ -22,10 +22,11 @@ const TABS: TabItem[] = [
 export function Shell() {
   const [tab, setTab] = useState<Tab>('today');
   const [adding, setAdding] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
-  // Re-read the open task live, so the sheet closes if it gets deleted on another device.
-  const openTask = useLiveQuery(() => (openId ? db.tasks.get(openId) : undefined), [openId]);
-  const onOpen = (t: Task) => setOpenId(t.id);
+  const [opened, setOpened] = useState<Task | null>(null);
+  // The sheet opens at once with the tapped task, then follows it live (closes if deleted elsewhere).
+  const live = useLiveQuery(() => (opened ? db.tasks.get(opened.id) : undefined), [opened?.id]);
+  const openTask = opened ? (live ?? opened) : null;
+  const onOpen = (t: Task) => setOpened(t);
   const canAdd = tab === 'today' || tab === 'inbox';
 
   return (
@@ -49,7 +50,7 @@ export function Shell() {
         />
       ) : null}
       {openTask && !openTask.deletedAt ? (
-        <TaskSheet task={openTask} onClose={() => setOpenId(null)} />
+        <TaskSheet task={openTask} onClose={() => setOpened(null)} />
       ) : null}
     </div>
   );
