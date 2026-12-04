@@ -7,8 +7,7 @@ import { supabaseBackend } from './sync/backend';
 import { startSync } from './sync/engine';
 
 export default function App() {
-  const { session, loading } = useSession();
-  const userId = session?.user.id ?? null;
+  const { userId, loading } = useSession();
 
   useEffect(() => {
     if (!userId) return;
@@ -26,6 +25,6 @@ export default function App() {
     );
   }
   if (loading) return null;
-  if (!session) return <SignIn />;
+  if (!userId) return <SignIn />;
   return <Shell />;
 }

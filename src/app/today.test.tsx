@@ -73,3 +73,11 @@ test('sync badge tells offline and pending changes', async () => {
   expect(await screen.findByText('2 modifications en attente')).toBeInTheDocument();
   online.mockRestore();
 });
+
+test('sync badge tells when the server refused a change', async () => {
+  render(<Shell />);
+  await act(async () => {
+    await db.meta.put({ key: 'rejectedCount', value: '1' });
+  });
+  expect(await screen.findByText('1 modification refusée par le serveur')).toBeInTheDocument();
+});
