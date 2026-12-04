@@ -56,7 +56,7 @@ Supabase ne laisse modifier les e-mails qu'avec ton propre service d'envoi (SMTP
 ### 3a. Créer la clé Resend
 
 1. Va sur [resend.com](https://resend.com) → **Sign up** → **Continue with GitHub**.
-2. Note l'e-mail de ton compte Resend : **c'est avec celui-là que tu te connecteras à Focus**.
+2. Note l'e-mail de ton compte Resend (avec GitHub, c'est l'e-mail principal de ton compte GitHub) : **c'est le seul auquel Resend enverra, donc celui avec lequel tu te connecteras à Focus**. Tu peux le changer dans les réglages de Resend.
 3. **API Keys → Create API Key** : Name `focus-supabase`, Permission **Sending access**, Domain **All domains** → **Add**.
 4. Copie la clé (`re_…`) : elle ne s'affiche qu'une fois. Elle est **privée**.
 
@@ -75,7 +75,11 @@ Supabase ne laisse modifier les e-mails qu'avec ton propre service d'envoi (SMTP
 
 **Save changes**.
 
-### 3c. Mettre le code dans les deux e-mails
+### 3c. Un code à 6 chiffres
+
+**Authentication → Sign In / Providers → Email** : **Email OTP Length** = `6` → **Save**. (Les nouveaux projets envoient 8 chiffres ; l'app attend 6 et valide toute seule au 6ᵉ.)
+
+### 3d. Mettre le code dans les deux e-mails
 
 Supabase envoie deux e-mails différents : **Confirm sign up** la toute première fois (ton compte n'existe pas encore), puis **Magic link** les fois suivantes. Modifie **les deux** :
 
