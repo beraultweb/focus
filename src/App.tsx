@@ -1,9 +1,19 @@
+import { useEffect } from 'react';
+import { Shell } from './app/Shell';
 import { SignIn } from './auth/SignIn';
-import { isConfigured } from './auth/supabase';
+import { isConfigured, supabase } from './auth/supabase';
 import { useSession } from './auth/useSession';
+import { supabaseBackend } from './sync/backend';
+import { startSync } from './sync/engine';
 
 export default function App() {
-  const { session, loading } = useSession();
+  const { userId, loading } = useSession();
+
+  useEffect(() => {
+    if (!userId) return;
+    return startSync(supabaseBackend(supabase), () => userId);
+  }, [userId]);
+
   if (!isConfigured) {
     return (
       <div className="en-screen">
@@ -15,10 +25,6 @@ export default function App() {
     );
   }
   if (loading) return null;
-  if (!session) return <SignIn />;
-  return (
-    <main className="en-screen">
-      <h1>Aujourd'hui</h1>
-    </main>
-  );
+  if (!userId) return <SignIn />;
+  return <Shell />;
 }

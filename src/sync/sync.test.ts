@@ -2,11 +2,11 @@ import 'fake-indexeddb/auto';
 import { db } from '../data/db';
 import { createTask, toggleTask } from '../data/tasks';
 import type { Task } from '../data/types';
-import type { SyncBackend } from './backend';
+import { isPermanentCode, PermanentSyncError, type SyncBackend } from './backend';
 import { fromRow, toRow, type TaskRow } from './mapping';
 import { applyRemote } from './apply';
 import { pullChanges } from './pull';
-import { pushOutbox } from './push';
+import { pushOutbox, rejectedCount } from './push';
 import { startSync } from './engine';
 
 const USER = '00000000-0000-4000-8000-00000000000a';
@@ -160,4 +160,39 @@ test('startSync pushes a local write soon after it happens', async () => {
   await vi.waitFor(() => expect(backend.rows.has(t.id)).toBe(true), { timeout: 1000 });
   expect(backend.subscribeTasks).toHaveBeenCalledWith(USER, expect.any(Function));
   stop();
+});
+
+test('a row the server rejects is set aside and does not block the others', async () => {
+  const { backend } = fakeBackend();
+  const upsert = backend.upsertTasks;
+  backend.upsertTasks = vi.fn(async (batch: TaskRow[]) => {
+    if (batch.some((r) => r.title === 'bad'))
+      throw new PermanentSyncError('new row violates check constraint');
+    return upsert(batch);
+  });
+  const good = await createTask({ title: 'good', date: '2026-12-03' });
+  await createTask({ title: 'bad', date: '2026-12-03' });
+  await pushOutbox(backend, USER);
+  expect(backend.rows.has(good.id)).toBe(true);
+  expect(await db.outbox.count()).toBe(0);
+  expect(await rejectedCount()).toBe(1);
+});
+
+test('a network error keeps every row queued', async () => {
+  const { backend } = fakeBackend();
+  backend.upsertTasks = vi.fn(async () => {
+    throw new Error('Failed to fetch');
+  });
+  await createTask({ title: 'A', date: '2026-12-03' });
+  await expect(pushOutbox(backend, USER)).rejects.toThrow();
+  expect(await db.outbox.count()).toBe(1);
+  expect(await rejectedCount()).toBe(0);
+});
+
+test('Postgres data, constraint and permission errors are permanent', () => {
+  expect(isPermanentCode('23514')).toBe(true); // check_violation
+  expect(isPermanentCode('22001')).toBe(true); // string too long
+  expect(isPermanentCode('42501')).toBe(true); // RLS
+  expect(isPermanentCode('PGRST301')).toBe(false); // JWT expired: retry after refresh
+  expect(isPermanentCode(undefined)).toBe(false);
 });

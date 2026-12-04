@@ -1,14 +1,60 @@
 # Focus
 
-A personal productivity app for people who procrastinate: your 3 priorities of the day first, tasks and habits next, reminders that **insist until the task is done**, a focus mode that blocks distractions, and an evening review where nothing gets postponed silently.
+A personal productivity app for people who procrastinate: your **3 priorities of the day** first, tasks and habits next, reminders that **insist until the task is done**, a focus mode that blocks distractions, and an evening review where nothing gets postponed silently.
 
-Installable web app (PWA) for iPhone, iPad, Mac and Windows, offline-first, synced through Supabase. Built entirely on free tiers.
+Installable web app (PWA) for iPhone, iPad, Mac and Windows. **Offline-first**, synced across devices in seconds. Runs entirely on free tiers. Interface in French.
 
-> **Status:** phase 1 (foundation) in progress. See the [design](docs/superpowers/specs/2026-12-03-app-focus-design.md).
+[![CI](https://github.com/beraultweb/focus/actions/workflows/ci.yml/badge.svg)](https://github.com/beraultweb/focus/actions/workflows/ci.yml)
+
+## Roadmap
+
+| Phase         | Content                                                            | Status      |
+| ------------- | ------------------------------------------------------------------ | ----------- |
+| 1. Foundation | PWA, e-mail code sign-in, offline-first sync, tasks                | In progress |
+| 2. Daily core | Today screen, 3 priorities, deadlines, inbox, habits and streaks   | Planned     |
+| 3. Reminders  | Web Push, escalating reminders, quiet hours, rule-based coach      | Planned     |
+| 4. Focus      | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension | Planned     |
+| 5. Review     | Evening review, plan tomorrow, stats, optional AI coach            | Planned     |
+
+Design: [docs/superpowers/specs](docs/superpowers/specs/2026-12-03-app-focus-design.md) · Plans: [docs/superpowers/plans](docs/superpowers/plans)
+
+## How it works
+
+```mermaid
+flowchart LR
+  UI[React screens] -->|read / write| DB[(IndexedDB<br/>Dexie)]
+  DB -->|outbox| Sync[Sync engine]
+  Sync -->|upsert| SB[(Supabase Postgres<br/>RLS + last-write-wins)]
+  SB -->|pull + Realtime| Sync
+  Sync -->|apply| DB
+```
+
+- The UI never waits for the network: it reads and writes a local database, so the app opens instantly and works offline.
+- Every local change is queued in an **outbox**; the sync engine pushes it when the network is there, then pulls what changed on other devices. Supabase Realtime brings live updates.
+- Conflicts: **last write wins**, decided by a Postgres trigger on the time the change was made on the device. A stale offline edit can never overwrite a newer one.
+- Security: Postgres **Row Level Security**, one user per project, sign-ups closed after the owner signs in.
 
 ## Stack
 
-React · TypeScript · Vite · PWA · Dexie (IndexedDB) · Supabase (Postgres, Auth, Realtime, Edge Functions) · Vercel · GitHub Actions
+React 19 · TypeScript · Vite · vite-plugin-pwa (Workbox) · Dexie · Supabase (Postgres, Auth, Realtime) · Vitest + Testing Library · PGlite (migration tests without Docker) · GitHub Actions · Vercel
+
+Design system: **Encre** ([design/encre](design/encre)), ported to typed React in [src/ui/encre](src/ui/encre).
+
+## Run it locally
+
+```bash
+npm install
+cp .env.example .env.local   # then fill in your Supabase URL and anon key
+npm run dev
+```
+
+- `http://localhost:5173/?demo`: the screens on local data, no Supabase needed.
+- `http://localhost:5173/?gallery`: every design system component, light and dark.
+- `npm test`, `npm run lint`, `npm run typecheck`, `npm run build && npm run check:pwa`.
+
+## Deploy your own copy
+
+Focus is single-user by design: deploy your own copy with your own free Supabase and Vercel projects. Step-by-step guide (in French): [docs/guides/deploiement.md](docs/guides/deploiement.md).
 
 ## License
 
@@ -18,4 +64,6 @@ React · TypeScript · Vite · PWA · Dexie (IndexedDB) · Supabase (Postgres, A
 
 ## En français
 
-Focus est une app perso de productivité pour arrêter de procrastiner : les 3 priorités du jour en premier, des rappels qui insistent jusqu'à ce que ce soit fait, un mode focus qui bloque les distractions et un bilan du soir. Interface en français, installable sur iPhone et sur PC, utilisable hors ligne, gratuite.
+Focus est une app perso de productivité pour arrêter de procrastiner : les 3 priorités du jour en premier, des rappels qui insistent jusqu'à ce que ce soit fait, un mode focus qui bloque les distractions et un bilan du soir où rien n'est reporté en silence. Installable sur iPhone et sur PC, utilisable hors ligne, synchronisée en quelques secondes, gratuite.
+
+Pour installer ta propre copie : [guide de déploiement](docs/guides/deploiement.md).

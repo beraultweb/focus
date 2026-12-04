@@ -3,6 +3,9 @@ import { newId } from '../lib/id';
 import { db, localWrites } from './db';
 import type { Task } from './types';
 
+/** Same limit as the check constraint on public.tasks.title. */
+export const TITLE_MAX = 500;
+
 const now = () => new Date().toISOString();
 
 let lastPosition = 0;
@@ -36,7 +39,7 @@ export async function createTask(input: {
   const task: Task = {
     id: newId(),
     userId: null,
-    title: input.title.trim(),
+    title: input.title.trim().slice(0, TITLE_MAX),
     note: null,
     date: input.date,
     time: null,
