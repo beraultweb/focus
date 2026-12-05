@@ -28,8 +28,9 @@ export function TodayScreen({
   }, [today]);
   const all = useDayTasks(today);
   const tasks = (all ?? []).filter((t) => t.status !== 'dropped');
-  const priorities = tasks.filter((t) => t.isPriority);
-  const others = tasks.filter((t) => !t.isPriority);
+  // Three cards; a 4th priority that came from another device falls into the normal list.
+  const priorities = tasks.filter((t) => t.isPriority).slice(0, 3);
+  const others = tasks.filter((t) => !priorities.includes(t));
   const habitGroups = useDayHabits(today) ?? [];
   const progress = dayProgress(
     tasks,

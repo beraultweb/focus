@@ -4,7 +4,13 @@ import { db } from '../data/db';
 import { createTask, toggleTask } from '../data/tasks';
 import type { HabitLog, SyncedTable, Task } from '../data/types';
 import { saveRow } from '../data/write';
-import { isPermanentCode, PermanentSyncError, type Row, type SyncBackend } from './backend';
+import {
+  isPermanentCode,
+  PAGE_SIZE,
+  PermanentSyncError,
+  type Row,
+  type SyncBackend,
+} from './backend';
 import { fromRow, toRow, type TaskRow } from './tables';
 import { applyRemote } from './apply';
 import { pullChanges } from './pull';
@@ -39,10 +45,18 @@ function fakeBackend() {
       }
       for (const r of batch) tables[table].set(r.id, { ...r, updated_at: stamp() });
     }),
-    fetchSince: vi.fn(async (table: SyncedTable, since: string | null) =>
+    // Like PostgREST: ordered by (updated_at, id), one page at a time; `afterId` continues a page.
+    fetchSince: vi.fn(async (table: SyncedTable, since: string | null, afterId?: string) =>
       [...tables[table].values()]
-        .filter((r) => since === null || r.updated_at! >= since)
-        .sort((a, b) => a.updated_at!.localeCompare(b.updated_at!)),
+        .filter(
+          (r) =>
+            since === null ||
+            (afterId === undefined
+              ? r.updated_at! >= since
+              : r.updated_at! > since || (r.updated_at === since && r.id > afterId)),
+        )
+        .sort((a, b) => a.updated_at!.localeCompare(b.updated_at!) || a.id.localeCompare(b.id))
+        .slice(0, PAGE_SIZE),
     ),
     subscribe: vi.fn(() => () => {}),
   };
@@ -297,4 +311,34 @@ test('upgrading from version 1 keeps the tasks cursor', async () => {
   v1.close();
   await db.open();
   expect((await db.meta.get('lastPulledAt:tasks'))?.value).toBe('2026-12-04T10:00:00.000Z');
+});
+
+test('a fourth priority refused by the server loses its star and is sent again without it', async () => {
+  const { backend } = fakeBackend();
+  const upsert = backend.upsert;
+  backend.upsert = vi.fn(async (table: SyncedTable, batch: Row[]) => {
+    if (batch.some((r) => r.is_priority))
+      throw new PermanentSyncError('Trois priorités maximum par jour');
+    return upsert(table, batch);
+  });
+  const t = await createTask({ title: 'Quatrième', date: '2026-12-05', isPriority: true });
+  await pushOutbox(backend, USER);
+  expect(await db.tasks.get(t.id)).toMatchObject({ isPriority: false });
+  expect(await db.outbox.count()).toBe(1);
+  await pushOutbox(backend, USER);
+  expect(backend.rows.get(t.id)).toMatchObject({ title: 'Quatrième', is_priority: false });
+});
+
+test('pull goes past a full page of rows changed in the same instant', async () => {
+  const { backend } = fakeBackend();
+  const at = '2026-12-05T08:00:00.000Z';
+  for (let i = 0; i < PAGE_SIZE + 200; i++) {
+    const r = remoteRow({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      updated_at: at,
+    });
+    backend.tables.tasks.set(r.id, r);
+  }
+  expect((await pullChanges(backend)).applied).toBe(PAGE_SIZE + 200);
+  expect(await db.tasks.count()).toBe(PAGE_SIZE + 200);
 });
