@@ -47,6 +47,14 @@ npx supabase db push --remote
 
 Réponds `Y` à la confirmation. Si un mot de passe est demandé, c'est celui de la base (étape 1). Tu dois voir `Applying migration 20261203120000_tasks.sql...` puis `Finished`.
 
+> **À refaire après chaque mise à jour qui ajoute des tables.** Les nouvelles versions de Focus apportent parfois une migration (un fichier dans `supabase/migrations`). Par exemple, la v0.2.0 ajoute les habitudes et les routines. Après avoir récupéré la nouvelle version, relance simplement :
+>
+> ```bash
+> npx supabase db push --remote
+> ```
+>
+> L'outil n'applique que les migrations qui manquent. Si tu oublies, l'app marche sur l'appareil mais les nouveautés ne se synchronisent pas (le badge garde des « modifications en attente »).
+
 ## 3. Le code à 6 chiffres dans l'e-mail
 
 Sur iPhone, un lien dans un mail s'ouvre dans Safari, pas dans l'app installée. On ajoute donc un code au mail.

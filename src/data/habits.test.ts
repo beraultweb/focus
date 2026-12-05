@@ -62,3 +62,9 @@ test('deleting a routine keeps its habits', async () => {
   expect((await db.routines.get(r.id))?.deletedAt).not.toBeNull();
   expect(await db.habits.get(h.id)).toMatchObject({ routineId: null, deletedAt: null });
 });
+
+test('habit and routine names are cut at 100 characters, like the server', async () => {
+  const long = 'x'.repeat(150);
+  expect((await createHabit({ name: long })).name).toHaveLength(100);
+  expect((await createRoutine(long)).name).toHaveLength(100);
+});

@@ -1,15 +1,12 @@
 import { useEffect, useState } from 'react';
+import { notifyPriorityLimit, priorityEvents } from '../data/priorityEvents';
 import { setPriority } from '../data/tasks';
 
 export const PRIORITY_LIMIT_TEXT =
   "Trois priorités, c'est le maximum. Termine ou retire l'une d'elles avant d'en ajouter une autre.";
 
-const bus = new EventTarget();
-
-/** Tells the screens that a fourth priority was refused. */
-export function notifyPriorityLimit(): void {
-  bus.dispatchEvent(new Event('limit'));
-}
+export { notifyPriorityLimit };
+const bus = priorityEvents;
 
 /** Stars a task, or shows the coach message when the day already has three priorities. */
 export async function starTask(id: string): Promise<void> {

@@ -11,7 +11,8 @@ export { isScheduled } from './streaks';
 /** Fixed namespace for habit log ids: the same habit and day give the same id on every device. */
 const HABIT_NAMESPACE = 'c3d4a7e2-58b1-4f0e-9d6a-2b7f41e8c905';
 
-const NAME_MAX = 200;
+/** Same limit as the check constraints on public.habits.name and public.routines.name. */
+const NAME_MAX = 100;
 const now = () => new Date().toISOString();
 
 let lastPosition = 0;
@@ -154,11 +155,19 @@ export async function toggleHabitLog(habitId: string, date: string): Promise<voi
 export type DayHabit = { habit: Habit; done: boolean; streak: number; week: Array<boolean | null> };
 export type DayHabitGroup = { routine: Routine | null; habits: DayHabit[] };
 
-/** The habits planned on a day, grouped by routine in order; habits without a routine last. */
-export async function listDayHabits(date: string): Promise<DayHabitGroup[]> {
+/**
+ * Habits grouped by routine in order, habits without a routine last, with their state on `date`.
+ * `day`: only the habits planned that day, empty groups left out. `all`: every habit and routine.
+ */
+export async function listHabitGroups(
+  date: string,
+  scope: 'day' | 'all' = 'day',
+): Promise<DayHabitGroup[]> {
   const routines = await liveRoutines();
   const habits = (
-    await db.habits.filter((h) => !h.deletedAt && !h.archived && isScheduled(h, date)).toArray()
+    await db.habits
+      .filter((h) => !h.deletedAt && !h.archived && (scope === 'all' || isScheduled(h, date)))
+      .toArray()
   ).sort(byPosition);
   const logs = await db.habitLogs
     .where('habitId')
@@ -191,9 +200,42 @@ export async function listDayHabits(date: string): Promise<DayHabitGroup[]> {
     routine: null,
     habits: rows.filter((r) => !r.habit.routineId || !known.has(r.habit.routineId)),
   });
-  return groups.filter((g) => g.habits.length > 0);
+  return scope === 'all'
+    ? groups.filter((g) => g.routine || g.habits.length > 0)
+    : groups.filter((g) => g.habits.length > 0);
 }
 
+export const listDayHabits = (date: string) => listHabitGroups(date, 'day');
+
 export function useDayHabits(date: string): DayHabitGroup[] | undefined {
-  return useLiveQuery(() => listDayHabits(date), [date]);
+  return useLiveQuery(() => listHabitGroups(date, 'day'), [date]);
+}
+
+export function useAllHabits(date: string): DayHabitGroup[] | undefined {
+  return useLiveQuery(() => listHabitGroups(date, 'all'), [date]);
+}
+
+export function useHabit(id: string): Habit | undefined {
+  return useLiveQuery(() => db.habits.get(id), [id]);
+}
+
+export function useRoutine(id: string): Routine | undefined {
+  return useLiveQuery(() => db.routines.get(id), [id]);
+}
+
+export function useRoutines(): Routine[] | undefined {
+  return useLiveQuery(() => liveRoutines(), []);
+}
+
+/** The days a habit was done, for its history grid. */
+export function useHabitDoneDates(id: string): Set<string> | undefined {
+  return useLiveQuery(
+    async () =>
+      new Set(
+        (await db.habitLogs.where('habitId').equals(id).toArray())
+          .filter((l) => !l.deletedAt)
+          .map((l) => l.date),
+      ),
+    [id],
+  );
 }

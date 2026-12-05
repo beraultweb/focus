@@ -10,18 +10,28 @@ const OVERLAP_MS = 5_000;
 const cursorKey = (table: SyncedTable) => `lastPulledAt:${table}`;
 
 async function pullTable(backend: SyncBackend, table: SyncedTable): Promise<number> {
+  const cursor = (await db.meta.get(cursorKey(table)))?.value ?? null;
+  let since = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : null;
+  let afterId: string | undefined;
+  let newest = cursor;
   let applied = 0;
   for (;;) {
-    const cursor = (await db.meta.get(cursorKey(table)))?.value ?? null;
-    const since = cursor ? new Date(Date.parse(cursor) - OVERLAP_MS).toISOString() : null;
-    const rows = await backend.fetchSince(table, since);
+    // Pages continue after the last (updated_at, id) seen: many rows changed in the same
+    // instant can never make the pull loop on the same page.
+    const rows =
+      afterId === undefined
+        ? await backend.fetchSince(table, since)
+        : await backend.fetchSince(table, since, afterId);
     if (rows.length === 0) break;
     applied += await applyRemote(table, rows);
-    const last = rows[rows.length - 1].updated_at;
-    if (last && (!cursor || last > cursor))
-      await db.meta.put({ key: cursorKey(table), value: last });
-    // A full page means there may be more; stop when the cursor no longer moves.
-    if (rows.length < PAGE_SIZE || !last || (cursor !== null && last <= cursor)) break;
+    const last = rows[rows.length - 1];
+    if (last.updated_at && (!newest || last.updated_at > newest)) {
+      newest = last.updated_at;
+      await db.meta.put({ key: cursorKey(table), value: newest });
+    }
+    if (rows.length < PAGE_SIZE || !last.updated_at) break;
+    since = last.updated_at;
+    afterId = last.id;
   }
   return applied;
 }
