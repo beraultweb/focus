@@ -1,6 +1,7 @@
 // Which reminders a user gets on a day, and which are due now. Pure: no network, no clock, no
 // storage. The Edge Function sends what dueReminders returns; the app shows nextReminder.
 // Rules: docs/superpowers/specs/2026-12-05-phase-3-rappels-design.md §5.3.
+import { coachText } from './coach.ts';
 import { isoWeekday, occurrenceId, occursOn, type Recurrence } from './recurrence.ts';
 import { isQuiet, type ReminderSettings } from './settings.ts';
 import { addDays, formatHour, zonedDate, zonedInstant, zonedTime } from './time.ts';
@@ -13,6 +14,7 @@ export type CoachSituation =
   | 'step3'
   | 'step4'
   | 'after'
+  | 'lastCall'
   | 'priority1'
   | 'priority2'
   | 'priority3'
@@ -86,6 +88,7 @@ export interface Reminder {
   title: string;
   situation: CoachSituation;
   deadline: string | null; // « avant 14 h », « demain avant 14 h », « jeudi avant 14 h »
+  body: string; // the coach's words for this step
 }
 
 /** How late a reminder may still be sent (a missed cron minute loses nothing). */
@@ -166,7 +169,22 @@ function taskSeries(t: RTask, day: string, s: ReminderSettings): Planned[] {
 
   // 1. The deadline is today: the full series, then every 2 h until the quiet hours.
   if (E && eDay === day) {
-    const series = towards(E, 's', `avant ${eHour}`);
+    let series = towards(E, 's', `avant ${eHour}`);
+    // The quiet hours would swallow the last steps (« à rendre ce soir »): one last call
+    // 15 min before them replaces whatever came in that quarter of an hour.
+    const quietStart = local(s.quietStart);
+    if (E >= quietStart) {
+      const last = new Date(quietStart.getTime() - 15 * 60_000);
+      series = series.filter((p) => p.at < last || p.at >= quietStart);
+      series.push({
+        step: 'sq',
+        at: last,
+        situation: 'lastCall',
+        deadline: `avant ${eHour}`,
+        before: E,
+      });
+      series.sort((a, b) => a.at.getTime() - b.at.getTime());
+    }
     if (!gentle) {
       for (let k = 1; k <= 12; k++) {
         const at = new Date(E.getTime() + 2 * k * HOUR);
@@ -248,6 +266,7 @@ export function plannedReminders(day: string, data: ReminderData): Reminder[] {
         title,
         situation: p.situation,
         deadline: p.deadline,
+        body: coachText(p.situation, `${targetId}:${day}`, nth, { deadline: p.deadline ?? '' }),
       }),
     );
   };

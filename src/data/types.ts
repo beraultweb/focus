@@ -1,3 +1,5 @@
+import type { ReminderSettings } from '../../supabase/functions/_shared/settings.ts';
+
 export type TaskStatus = 'open' | 'done' | 'dropped';
 
 export interface Recurrence {
@@ -7,7 +9,7 @@ export interface Recurrence {
 }
 
 /** The tables the sync engine keeps in step with Supabase (server names). */
-export type SyncedTable = 'tasks' | 'routines' | 'habits' | 'habit_logs';
+export type SyncedTable = 'tasks' | 'routines' | 'habits' | 'habit_logs' | 'settings';
 
 /** Columns every synced row has. */
 export interface Synced {
@@ -57,6 +59,9 @@ export interface HabitLog extends Synced {
   habitId: string;
   date: string; // 'YYYY-MM-DD'
 }
+
+/** The user's reminder settings: one row per user, id derived from the user id. */
+export interface Settings extends Synced, ReminderSettings {}
 
 export interface OutboxEntry {
   seq?: number;
