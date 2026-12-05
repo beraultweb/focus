@@ -3,7 +3,10 @@ import { ensureOccurrences } from '../data/recurrence';
 import { deleteTask, setPriority, updateTask } from '../data/tasks';
 import type { Task } from '../data/types';
 import { localDate } from '../lib/dates';
-import { formatDuration } from '../lib/format';
+import { nextReminder } from '../../supabase/functions/_shared/reminders.ts';
+import { useSettings } from '../data/settings';
+import { formatDuration, formatNextReminder } from '../lib/format';
+import { useNow } from '../lib/useToday';
 import { Button, Chip, CoachMessage } from '../ui/encre';
 import { PRIORITY_LIMIT_TEXT, starTask, usePriorityNotice } from './priorityNotice';
 import { RecurrenceField } from './RecurrenceField';
@@ -25,6 +28,15 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
   const [title, setTitle] = useState(task.title);
   const [note, setNote] = useState(task.note ?? '');
   const refused = usePriorityNotice();
+  const now = useNow();
+  const settings = useSettings();
+  const next = nextReminder(task.id, now, {
+    settings,
+    tasks: [task],
+    habits: [],
+    routines: [],
+    logs: [],
+  })?.at;
   const today = localDate();
   const isTemplate = task.recurrence !== null && task.date === null;
   const when = whenOf(task.date, task.time, today);
@@ -128,6 +140,7 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
             />
             À préparer la veille
           </label>
+          <p className="app-muted">{formatNextReminder(next ?? null, now, settings.timezone)}</p>
         </>
       )}
 

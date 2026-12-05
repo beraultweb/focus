@@ -1,0 +1,96 @@
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { db } from '../data/db';
+import { createTask } from '../data/tasks';
+import { localDate } from '../lib/dates';
+import { fakeDevice } from '../push/fakeDevice';
+import { Shell } from './Shell';
+import { SettingsSheet } from './SettingsSheet';
+
+vi.mock('../auth/supabase', () => ({
+  isConfigured: true,
+  supabase: {
+    from: () => ({ upsert: async () => ({ error: null }) }),
+    functions: { invoke: async () => ({ data: { sent: 1 }, error: null }) },
+    auth: { signOut: async () => ({ error: null }) },
+  },
+}));
+
+const OUTSIDE = "Les rappels arrivent sur l'iPhone, dans l'app installée.";
+
+beforeEach(async () => {
+  await db.delete();
+  await db.open();
+  localStorage.clear();
+  history.replaceState(null, '', '/');
+  vi.stubEnv('VITE_VAPID_PUBLIC_KEY', 'BElmGWHZvZoMWiDdAjyc4kxzIUhqLQZNmL5DyQwZ8rUQ');
+});
+
+test('the notifications button only shows in the installed app on iPhone', async () => {
+  for (const env of [
+    { iphone: false, standalone: false },
+    { iphone: true, standalone: false },
+  ]) {
+    fakeDevice(env);
+    const { unmount } = render(<SettingsSheet onClose={() => {}} />);
+    expect(await screen.findByText(OUTSIDE)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Activer les rappels' })).toBeNull();
+    unmount();
+  }
+  fakeDevice({ iphone: true, standalone: true });
+  render(<SettingsSheet onClose={() => {}} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Activer les rappels' }));
+  expect(await screen.findByText('Activées')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Envoyer une notification de test' }));
+  expect(await screen.findByText('Envoyée.')).toBeInTheDocument();
+});
+
+test('a refused permission explains how to allow it in iOS settings', async () => {
+  fakeDevice({ iphone: true, standalone: true, permission: 'denied' });
+  render(<SettingsSheet onClose={() => {}} />);
+  expect(
+    await screen.findByText('Refusées : autorise Focus dans Réglages iOS > Notifications'),
+  ).toBeInTheDocument();
+});
+
+test("opening /?task=<id> opens that task's sheet and cleans the address", async () => {
+  fakeDevice({ iphone: false, standalone: false });
+  const t = await createTask({ title: 'Rendre le dossier', date: localDate() });
+  history.replaceState(null, '', `/?task=${t.id}`);
+  render(<Shell />);
+  const sheet = await screen.findByRole('dialog');
+  expect(within(sheet).getByDisplayValue('Rendre le dossier')).toBeInTheDocument();
+  expect(location.search).toBe('');
+});
+
+test('a notification tapped while the app is open opens the task', async () => {
+  const device = fakeDevice({
+    iphone: true,
+    standalone: true,
+    permission: 'granted',
+    subscribed: true,
+  });
+  const t = await createTask({ title: 'Appeler la banque', date: localDate() });
+  render(<Shell />);
+  await screen.findByText('Appeler la banque');
+  await waitFor(() => expect(device.swListeners.length).toBeGreaterThan(0));
+  device.swListeners.forEach((f) =>
+    f(new MessageEvent('message', { data: { type: 'open', url: `/?task=${t.id}` } })),
+  );
+  const sheet = await screen.findByRole('dialog');
+  expect(within(sheet).getByDisplayValue('Appeler la banque')).toBeInTheDocument();
+});
+
+test('"Plus tard" hides the card for good', async () => {
+  fakeDevice({ iphone: true, standalone: true });
+  const { unmount } = render(<Shell />);
+  expect(
+    await screen.findByText('Active les rappels pour que je puisse te relancer.'),
+  ).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Plus tard' }));
+  expect(screen.queryByText('Active les rappels pour que je puisse te relancer.')).toBeNull();
+  unmount();
+  render(<Shell />);
+  await screen.findByRole('heading', { level: 1 });
+  expect(screen.queryByText('Active les rappels pour que je puisse te relancer.')).toBeNull();
+});

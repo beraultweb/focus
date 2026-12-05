@@ -4,6 +4,7 @@ import {
   DEFAULT_SETTINGS,
   type ReminderSettings,
 } from '../../supabase/functions/_shared/settings.ts';
+import { isIphone } from '../push/device';
 import { db } from './db';
 import type { Settings } from './types';
 import { patchRow, saveRow } from './write';
@@ -58,8 +59,12 @@ export async function updateSettings(patch: Partial<ReminderSettings>): Promise<
   } satisfies Settings);
 }
 
-/** Reminders follow the phone: when its time zone changes, the settings follow. */
+/**
+ * Reminders follow the iPhone: when its time zone changes, the settings follow. A computer never
+ * writes it. Call it after a pull, so a fresh device does not overwrite the settings with defaults.
+ */
 export async function syncTimezone(): Promise<void> {
+  if (!isIphone()) return;
   const zone = deviceZone();
   if ((await getSettings()).timezone !== zone) await updateSettings({ timezone: zone });
 }
