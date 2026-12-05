@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { newId } from '../lib/id';
-import { db, localWrites } from './db';
+import { db } from './db';
 import type { Task } from './types';
+import { patchRow, saveRow } from './write';
 
 /** Same limit as the check constraint on public.tasks.title. */
 export const TITLE_MAX = 500;
@@ -15,20 +16,9 @@ function nextPosition(): number {
   return lastPosition;
 }
 
-/** Writes a task locally and queues it for sync, in one transaction. */
-async function save(task: Task): Promise<void> {
-  await db.transaction('rw', db.tasks, db.outbox, async () => {
-    await db.tasks.put(task);
-    await db.outbox.add({ table: 'tasks', rowId: task.id, queuedAt: task.clientUpdatedAt });
-  });
-  localWrites.dispatchEvent(new Event('write'));
-}
-
-async function update(id: string, change: (t: Task) => Partial<Task>): Promise<void> {
-  const t = await db.tasks.get(id);
-  if (!t) return;
-  await save({ ...t, ...change(t), clientUpdatedAt: now() });
-}
+const save = (task: Task) => saveRow('tasks', task);
+const update = (id: string, change: (t: Task) => Partial<Task>) =>
+  patchRow<Task>('tasks', id, change);
 
 export async function createTask(input: {
   title: string;
