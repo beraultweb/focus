@@ -3,6 +3,7 @@ import { createTask } from '../data/tasks';
 import { fromLocalInput, localDate } from '../lib/dates';
 import { Chip, CoachMessage, QuickAdd } from '../ui/encre';
 import { PRIORITY_LIMIT_TEXT, notifyPriorityLimit, usePriorityNotice } from './priorityNotice';
+import { DeadlineField } from './DeadlineField';
 import { Sheet } from './Sheet';
 import { WHEN_CHIPS, planFor, type When } from './when';
 
@@ -17,11 +18,9 @@ export function AddTaskSheet({ initial, onClose }: { initial: When; onClose: () 
         autoFocus
         onAdd={async ({ title, priority }) => {
           const plan = planFor(when, localDate());
-          // A star on a task without a day plans it for today (the star is a today thing).
-          const date = priority && plan.date === null ? localDate() : plan.date;
           const task = await createTask({
             title,
-            date,
+            date: plan.date,
             time: plan.time,
             isPriority: priority,
             deadlineAt: fromLocalInput(deadline),
@@ -37,15 +36,7 @@ export function AddTaskSheet({ initial, onClose }: { initial: When; onClose: () 
           </Chip>
         ))}
       </div>
-      <label className="app-field">
-        <span className="app-field-label">Échéance</span>
-        <input
-          type="datetime-local"
-          className="app-input"
-          value={deadline}
-          onChange={(e) => setDeadline(e.target.value)}
-        />
-      </label>
+      <DeadlineField value={deadline} onChange={setDeadline} />
       {refused ? (
         <CoachMessage tone="insist" from="Coach">
           {PRIORITY_LIMIT_TEXT}

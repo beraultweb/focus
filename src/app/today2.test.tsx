@@ -99,3 +99,12 @@ test('a fourth priority that arrived from another device still shows on Today', 
   for (const title of ['Un', 'Deux', 'Trois', 'Quatre'])
     expect(await screen.findByRole('checkbox', { name: `Fait : ${title}` })).toBeInTheDocument();
 });
+
+test('« À venir » opens by itself when a deadline is today or already passed', async () => {
+  const t = await createTask({ title: 'Payer le loyer', date: addDays(today(), 3) });
+  const [y, m, dd] = addDays(today(), -1).split('-').map(Number);
+  await updateTask(t.id, { deadlineAt: new Date(y, m - 1, dd, 14).toISOString() });
+  render(<Shell />);
+  const list = await screen.findByRole('list', { name: 'À venir' });
+  expect(within(list).getByText('Payer le loyer')).toBeInTheDocument();
+});

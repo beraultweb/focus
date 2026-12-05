@@ -10,6 +10,7 @@ import { useNow } from '../lib/useToday';
 import { Button, Chip, CoachMessage } from '../ui/encre';
 import { PRIORITY_LIMIT_TEXT, starTask, usePriorityNotice } from './priorityNotice';
 import { RecurrenceField } from './RecurrenceField';
+import { DeadlineField } from './DeadlineField';
 import { Sheet } from './Sheet';
 import { TONIGHT, WHEN_CHIPS, planFor, whenOf } from './when';
 
@@ -19,6 +20,8 @@ const DURATIONS = [15, 30, 60, 90];
 export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }) {
   const [title, setTitle] = useState(task.title);
   const [note, setNote] = useState(task.note ?? '');
+  // The field's own text: saved when the field is left (see DeadlineField).
+  const [deadline, setDeadline] = useState(task.deadlineAt ? toLocalInput(task.deadlineAt) : '');
   const refused = usePriorityNotice();
   const now = useNow();
   const settings = useSettings();
@@ -110,15 +113,14 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
 
       {isTemplate ? null : (
         <>
-          <label className="app-field">
-            <span className="app-field-label">Échéance</span>
-            <input
-              type="datetime-local"
-              className="app-input"
-              value={task.deadlineAt ? toLocalInput(task.deadlineAt) : ''}
-              onChange={(e) => save({ deadlineAt: fromLocalInput(e.target.value) })}
-            />
-          </label>
+          <DeadlineField
+            value={deadline}
+            onChange={setDeadline}
+            onCommit={(value) => {
+              const deadlineAt = fromLocalInput(value);
+              if (deadlineAt !== task.deadlineAt) save({ deadlineAt });
+            }}
+          />
           <label className="app-check">
             <input
               type="checkbox"

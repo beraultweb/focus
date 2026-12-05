@@ -407,3 +407,17 @@ select.app-input {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* A field with a small button beside it (« Retirer l'échéance »). */
+.app-input-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.app-input-row > .app-input {
+  flex: 1;
+  min-width: 0;
+}
+.app-input-row > .en-iconbtn {
+  flex: none;
+}

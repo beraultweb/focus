@@ -78,9 +78,9 @@ test('setting a deadline shows the tag on the card', async () => {
   const sheet = await screen.findByRole('dialog', { name: 'Rendre le rapport' });
   const prep = within(sheet).getByRole('checkbox', { name: 'À préparer la veille' });
   expect(prep).toBeDisabled();
-  fireEvent.change(within(sheet).getByLabelText('Échéance'), {
-    target: { value: `${today()}T14:00` },
-  });
+  const field = within(sheet).getByLabelText('Échéance');
+  fireEvent.change(field, { target: { value: `${today()}T14:00` } });
+  fireEvent.blur(field);
   await vi.waitFor(() => expect(prep).toBeEnabled());
   await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
   const list = await screen.findByRole('list', { name: 'À tout moment' });
@@ -161,4 +161,34 @@ test('with the keyboard open, the sheet fits the part of the screen above it', a
   await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
   await vi.waitFor(() => expect(root.getPropertyValue('--vv-height')).toBe(''));
   Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true });
+});
+
+test('the deadline is saved when the field is left, and can be removed', async () => {
+  const t = await createTask({ title: 'Impôts', date: today() });
+  render(<Shell />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Impôts' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Impôts' });
+  const field = within(sheet).getByLabelText('Échéance');
+  // Turning the iOS wheel goes through many values: none is saved until the field is left.
+  fireEvent.change(field, { target: { value: `${today()}T09:00` } });
+  await new Promise((r) => setTimeout(r, 50));
+  expect((await db.tasks.get(t.id))?.deadlineAt).toBeNull();
+  fireEvent.change(field, { target: { value: `${today()}T16:00` } });
+  fireEvent.blur(field);
+  await vi.waitFor(async () =>
+    expect((await db.tasks.get(t.id))?.deadlineAt).toBe(new Date(`${today()}T16:00`).toISOString()),
+  );
+  await userEvent.click(within(sheet).getByRole('button', { name: "Retirer l'échéance" }));
+  await vi.waitFor(async () => expect((await db.tasks.get(t.id))?.deadlineAt).toBeNull());
+  expect(field).toHaveValue('');
+});
+
+test('the deadline of a new task can be removed before adding it', async () => {
+  render(<Shell />);
+  const sheet = await openAdd();
+  const field = within(sheet).getByLabelText('Échéance');
+  fireEvent.change(field, { target: { value: `${today()}T18:00` } });
+  await userEvent.click(within(sheet).getByRole('button', { name: "Retirer l'échéance" }));
+  expect(field).toHaveValue('');
+  expect(within(sheet).queryByRole('button', { name: "Retirer l'échéance" })).toBeNull();
 });
