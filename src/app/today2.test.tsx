@@ -1,6 +1,8 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { db } from '../data/db';
+import type { Task } from '../data/types';
+import { saveRow } from '../data/write';
 import { createTask, setPriority, updateTask } from '../data/tasks';
 import { addDays, localDate } from '../lib/dates';
 import { starTask } from './priorityNotice';
@@ -82,4 +84,18 @@ test('upcoming deadlines are listed but not counted in the percentage', async ()
   const list = await screen.findByRole('list', { name: 'À venir' });
   expect(within(list).getByText('Rendre le rapport')).toBeInTheDocument();
   expect(within(list).getByText(/avant 14 h/)).toBeInTheDocument();
+});
+
+test('a fourth priority that arrived from another device still shows on Today', async () => {
+  const tasks = await Promise.all(
+    ['Un', 'Deux', 'Trois', 'Quatre'].map((title) => createTask({ title, date: today() })),
+  );
+  // Another device starred them all: the server accepted the 4th because one was done.
+  for (const t of tasks) {
+    const starred: Task = { ...t, isPriority: true };
+    await saveRow('tasks', starred);
+  }
+  render(<Shell />);
+  for (const title of ['Un', 'Deux', 'Trois', 'Quatre'])
+    expect(await screen.findByRole('checkbox', { name: `Fait : ${title}` })).toBeInTheDocument();
 });

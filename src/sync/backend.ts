@@ -9,7 +9,11 @@ export interface SyncBackend {
   /** Upserts rows. Throws PermanentSyncError when the server refuses the data, Error otherwise. */
   upsert(table: SyncedTable, rows: Row[]): Promise<void>;
   /** Rows with updated_at >= since (all rows when null), oldest first, at most PAGE_SIZE. */
-  fetchSince(table: SyncedTable, since: string | null): Promise<Row[]>;
+  /**
+   * One page of rows ordered by (updated_at, id). With `afterId`, the page continues after the
+   * row (since, afterId); without it, it starts at `since` included.
+   */
+  fetchSince(table: SyncedTable, since: string | null, afterId?: string): Promise<Row[]>;
   /** Calls onRow for every insert/update made on another device. Returns an unsubscribe. */
   subscribe(userId: string, onRow: (table: SyncedTable, row: Row) => void): () => void;
 }
@@ -38,13 +42,16 @@ export function supabaseBackend(client: SupabaseClient): SyncBackend {
           : new Error(error.message);
       }
     },
-    async fetchSince(table, since) {
+    async fetchSince(table, since, afterId) {
       let q = client
         .from(table)
         .select('*')
         .order('updated_at', { ascending: true })
+        .order('id', { ascending: true })
         .limit(PAGE_SIZE);
-      if (since) q = q.gte('updated_at', since);
+      if (since && afterId !== undefined)
+        q = q.or(`updated_at.gt."${since}",and(updated_at.eq."${since}",id.gt.${afterId})`);
+      else if (since) q = q.gte('updated_at', since);
       const { data, error } = await q;
       if (error) throw new Error(error.message);
       return (data ?? []) as Row[];
