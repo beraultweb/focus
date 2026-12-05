@@ -1,5 +1,7 @@
 import { db } from '../data/db';
-import type { Synced, SyncedTable } from '../data/types';
+import { notifyPriorityLimit } from '../data/priorityEvents';
+import { patchRow } from '../data/write';
+import type { Synced, SyncedTable, Task } from '../data/types';
 import { PermanentSyncError, type SyncBackend } from './backend';
 import { TABLES, TABLE_ORDER } from './tables';
 
@@ -31,10 +33,28 @@ async function sendBatch(
       await backend.upsert(table, [toRow(r)]);
     } catch (e) {
       if (!(e instanceof PermanentSyncError)) throw e;
+      if (await unstarRefusedPriority(table, r, e)) continue;
       rejected++;
     }
   }
   return rejected;
+}
+
+/**
+ * A fourth priority of a day refused by the server (another device had already filled the day):
+ * the task loses its star here, the coach says why, and the task is queued again without it.
+ * Otherwise every later edit of the task would be refused too, and the task would stay on this
+ * device only.
+ */
+async function unstarRefusedPriority(
+  table: SyncedTable,
+  row: Synced,
+  e: PermanentSyncError,
+): Promise<boolean> {
+  if (table !== 'tasks' || !(row as Task).isPriority || !/priorit/i.test(e.message)) return false;
+  await patchRow<Task>('tasks', row.id, () => ({ isPriority: false }));
+  notifyPriorityLimit();
+  return true;
 }
 
 /**
