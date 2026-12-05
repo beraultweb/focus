@@ -27,6 +27,7 @@ function fakeBackend() {
     routines: new Map(),
     habits: new Map(),
     habit_logs: new Map(),
+    settings: new Map(),
   };
   let clock = Date.parse('2026-12-03T12:00:00Z');
   const stamp = () => new Date(clock++).toISOString();

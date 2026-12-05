@@ -5,12 +5,14 @@ import { isConfigured, supabase } from './auth/supabase';
 import { useSession } from './auth/useSession';
 import { supabaseBackend } from './sync/backend';
 import { startSync } from './sync/engine';
+import { syncTimezone } from './data/settings';
 
 export default function App() {
   const { userId, loading } = useSession();
 
   useEffect(() => {
     if (!userId) return;
+    void syncTimezone();
     return startSync(supabaseBackend(supabase), () => userId);
   }, [userId]);
 

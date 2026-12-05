@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { version } from '../../package.json';
 import { signOut } from '../auth/signOut';
+import { updateSettings, useSettings } from '../data/settings';
+import type { ReminderSettings } from '../../supabase/functions/_shared/settings.ts';
 import { Button, SegmentedControl } from '../ui/encre';
 import { loadTheme, setTheme, type ThemePreference } from '../ui/theme';
 import { Sheet } from './Sheet';
@@ -11,10 +13,86 @@ const THEMES = [
   { value: 'dark', label: 'Sombre' },
 ];
 
+const INSISTENCES = [
+  { value: 'gentle', label: 'Doux' },
+  { value: 'normal', label: 'Normal' },
+  { value: 'kick', label: 'Coup de pied' },
+];
+
+type TimeKey = Exclude<keyof ReminderSettings, 'timezone' | 'insistence'>;
+
+const HOURS: Array<{ key: TimeKey; label: string }> = [
+  { key: 'morningTime', label: 'Matin' },
+  { key: 'afternoonTime', label: 'Après-midi' },
+  { key: 'lateAfternoonTime', label: "Fin d'après-midi" },
+  { key: 'prepTime', label: 'La veille, préparer avant' },
+  { key: 'reviewTime', label: 'Bilan du soir' },
+];
+
+function TimeField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="app-time-field">
+      <span>{label}</span>
+      <input
+        className="app-input"
+        type="time"
+        value={value}
+        onChange={(e) => {
+          if (e.target.value) onChange(e.target.value);
+        }}
+      />
+    </label>
+  );
+}
+
+/** Insistence, the hours of the reminders and the quiet hours, saved at once and synced. */
+function RemindersSettings() {
+  const s = useSettings();
+  return (
+    <div className="app-field">
+      <span className="app-field-label">Rappels</span>
+      <SegmentedControl
+        label="Insistance"
+        block
+        options={INSISTENCES}
+        value={s.insistence}
+        onChange={(v) => void updateSettings({ insistence: v as ReminderSettings['insistence'] })}
+      />
+      {HOURS.map(({ key, label }) => (
+        <TimeField
+          key={key}
+          label={label}
+          value={s[key]}
+          onChange={(v) => void updateSettings({ [key]: v })}
+        />
+      ))}
+      <TimeField
+        label="Silence à partir de"
+        value={s.quietStart}
+        onChange={(v) => void updateSettings({ quietStart: v })}
+      />
+      <TimeField
+        label="Fin du silence"
+        value={s.quietEnd}
+        onChange={(v) => void updateSettings({ quietEnd: v })}
+      />
+      <p className="app-muted">Fuseau horaire : {s.timezone}</p>
+    </div>
+  );
+}
+
 export const PENDING_TEXT =
   "Des modifications attendent d'être envoyées. Reconnecte-toi au réseau d'abord.";
 
-/** Device preferences (account settings arrive in phase 3), sign-out and the app version. */
+/** Appearance (this device), reminder settings (synced), sign-out and the app version. */
 export function SettingsSheet({ onClose }: { onClose: () => void }) {
   const [theme, setThemeState] = useState<ThemePreference>(loadTheme);
   const [confirming, setConfirming] = useState(false);
@@ -35,6 +113,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
           }}
         />
       </div>
+
+      <RemindersSettings />
 
       <div className="app-field">
         <span className="app-field-label">Compte</span>

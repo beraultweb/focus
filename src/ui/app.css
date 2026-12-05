@@ -307,3 +307,16 @@ body,
   text-align: center;
   font-size: 13px;
 }
+.app-time-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 48px;
+  font-size: 16px;
+  color: var(--ink);
+}
+.app-time-field .app-input {
+  width: auto;
+  min-width: 112px;
+}

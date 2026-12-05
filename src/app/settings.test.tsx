@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { db } from '../data/db';
 import { createTask } from '../data/tasks';
@@ -73,4 +73,15 @@ test('sign-out clears the local data', async () => {
   await db.open();
   expect(await db.tasks.count()).toBe(0);
   expect(await db.meta.count()).toBe(0);
+});
+
+test('choosing "Coup de pied" saves the insistence', async () => {
+  localStorage.setItem('focus.lastUserId', '00000000-0000-4000-8000-00000000000a');
+  render(<Shell />);
+  const sheet = await openSettings();
+  await userEvent.click(within(sheet).getByRole('radio', { name: 'Coup de pied' }));
+  await waitFor(async () => expect((await db.settings.toArray())[0]?.insistence).toBe('kick'));
+  const morning = within(sheet).getByLabelText('Matin');
+  expect(morning).toHaveValue('08:00');
+  expect(within(sheet).getByText(/Fuseau horaire : Europe\/Paris/)).toBeInTheDocument();
 });
