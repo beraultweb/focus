@@ -14,6 +14,7 @@ export type CoachSituation =
   | 'step3'
   | 'step4'
   | 'after'
+  | 'lastCall'
   | 'priority1'
   | 'priority2'
   | 'priority3'
@@ -168,7 +169,22 @@ function taskSeries(t: RTask, day: string, s: ReminderSettings): Planned[] {
 
   // 1. The deadline is today: the full series, then every 2 h until the quiet hours.
   if (E && eDay === day) {
-    const series = towards(E, 's', `avant ${eHour}`);
+    let series = towards(E, 's', `avant ${eHour}`);
+    // The quiet hours would swallow the last steps (« à rendre ce soir »): one last call
+    // 15 min before them replaces whatever came in that quarter of an hour.
+    const quietStart = local(s.quietStart);
+    if (E >= quietStart) {
+      const last = new Date(quietStart.getTime() - 15 * 60_000);
+      series = series.filter((p) => p.at < last || p.at >= quietStart);
+      series.push({
+        step: 'sq',
+        at: last,
+        situation: 'lastCall',
+        deadline: `avant ${eHour}`,
+        before: E,
+      });
+      series.sort((a, b) => a.at.getTime() - b.at.getTime());
+    }
     if (!gentle) {
       for (let k = 1; k <= 12; k++) {
         const at = new Date(E.getTime() + 2 * k * HOUR);

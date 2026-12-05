@@ -308,3 +308,20 @@ describe('due reminders and edge cases', () => {
     expect(nextReminder('t1', at(D, '20:00'), data([task()]))).toBeNull();
   });
 });
+
+test('an evening deadline gets a last call before the quiet hours', () => {
+  const steps = (hhmm: string) =>
+    plannedReminders(D, data([task({ deadlineAt: iso(D, hhmm) })])).map((r) => [
+      r.step,
+      zonedTime(r.at, TZ),
+      r.situation,
+    ]);
+  expect(steps('23:30')).toEqual([
+    ['s1', '08:00', 'step1'],
+    ['s2', '13:30', 'step2'],
+    ['sq', '21:45', 'lastCall'],
+  ]);
+  expect(steps('22:00').map(([step]) => step)).toEqual(['s1', 's2', 's3', 'sq']);
+  // Before the quiet hours, nothing changes.
+  expect(steps('20:00').map(([step]) => step)).toEqual(['s1', 's2', 's3', 's4']);
+});

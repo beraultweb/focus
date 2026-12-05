@@ -1,0 +1,84 @@
+// One run of send-reminders: for every user with a subscription, claim each due reminder in
+// reminder_log, then push it. Pure orchestration: storage and sending are passed in.
+import { dueReminders, type Reminder, type ReminderData } from './reminders.ts';
+
+export interface PushSub {
+  id: string;
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+/** What the service worker receives (src/push/swHandlers.ts). */
+export interface PushPayload {
+  title: string;
+  body: string;
+  tag: string;
+  url: string;
+}
+
+export interface ReminderStore {
+  usersWithSubscriptions(): Promise<string[]>;
+  loadUser(
+    userId: string,
+    now: Date,
+  ): Promise<{ data: ReminderData; sentKeys: Set<string>; subs: PushSub[] }>;
+  /** Writes the reminder in reminder_log; false when another run already did (unique key). */
+  claim(userId: string, r: Reminder): Promise<boolean>;
+  deleteSubscription(id: string): Promise<void>;
+}
+
+export interface PushSender {
+  send(sub: PushSub, payload: PushPayload): Promise<'ok' | 'gone' | 'error'>;
+}
+
+export function payloadOf(r: Reminder): PushPayload {
+  const url =
+    r.kind === 'task' ? `/?task=${r.targetId}` : r.kind === 'habit' ? `/?habit=${r.targetId}` : '/';
+  return { title: r.title, body: r.body, tag: r.targetId, url };
+}
+
+/**
+ * Claims before sending, so a reminder goes out at most once even when two runs overlap.
+ * A failed push is not retried (the next step will come anyway).
+ */
+export async function runReminders(
+  now: Date,
+  store: ReminderStore,
+  sender: PushSender,
+): Promise<{ sent: number; gone: number; errors: number }> {
+  const result = { sent: 0, gone: 0, errors: 0 };
+  for (const userId of await store.usersWithSubscriptions()) {
+    try {
+      const { data, sentKeys, subs } = await store.loadUser(userId, now);
+      let live = subs;
+      for (const r of dueReminders(now, data, sentKeys)) {
+        if (!live.length) break;
+        if (!(await store.claim(userId, r))) continue;
+        const payload = payloadOf(r);
+        for (const sub of live) {
+          const outcome = await sender.send(sub, payload);
+          if (outcome === 'ok') result.sent++;
+          else if (outcome === 'error') result.errors++;
+          else {
+            result.gone++;
+            await store.deleteSubscription(sub.id);
+            live = live.filter((s) => s.id !== sub.id);
+          }
+        }
+      }
+    } catch (e) {
+      result.errors++;
+      console.error(`send-reminders: user skipped (${e instanceof Error ? e.message : 'error'})`);
+    }
+  }
+  return result;
+}
+
+/** Compares the cron secret without stopping at the first different character. */
+export function sameSecret(given: string | null, expected: string | null | undefined): boolean {
+  if (!given || !expected || given.length !== expected.length) return false;
+  let diff = 0;
+  for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ expected.charCodeAt(i);
+  return diff === 0;
+}
