@@ -39,7 +39,12 @@ export default defineConfig({
   ],
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts', 'supabase/tests/**/*.test.ts'],
+    include: [
+      'src/**/*.test.{ts,tsx}',
+      'scripts/**/*.test.ts',
+      'supabase/tests/**/*.test.ts',
+      'supabase/functions/_shared/**/*.test.ts',
+    ],
     globals: true,
     env: { TZ: 'Europe/Paris' },
     setupFiles: ['./src/test/setup.ts'],

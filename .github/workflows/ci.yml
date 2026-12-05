@@ -24,6 +24,19 @@ jobs:
       - run: npm run build
       - run: npm run check:pwa
 
+  functions:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check the Edge Functions with Deno
+        run: |
+          for f in send-reminders push-test; do
+            (cd "supabase/functions/$f" && deno check index.ts)
+          done
+
   secrets:
     runs-on: ubuntu-latest
     steps:

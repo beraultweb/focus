@@ -21,5 +21,6 @@
       "@testing-library/jest-dom"
     ]
   },
-  "include": ["src"]
+  "include": ["src", "supabase/functions/_shared"],
+  "exclude": ["supabase/functions/_shared/webpush.ts"]
 }
