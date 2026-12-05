@@ -320,3 +320,8 @@ body,
   width: auto;
   min-width: 112px;
 }
+.app-push {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}

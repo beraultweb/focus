@@ -10,6 +10,7 @@ import { CoachMessage, DayProgress } from '../ui/encre';
 import { HabitsBlock } from './HabitsBlock';
 import { OverdueBlock } from './OverdueBlock';
 import { PrioritiesBlock } from './PrioritiesBlock';
+import { PushCard } from './PushCard';
 import { PRIORITY_LIMIT_TEXT, usePriorityNotice } from './priorityNotice';
 import { Section } from './Section';
 import { TaskList } from './TaskList';
@@ -44,6 +45,7 @@ export function TodayScreen({
         <h1>{weekday}</h1>
         <p>{dayMonth}</p>
       </div>
+      <PushCard />
       {progress.total ? <DayProgress done={progress.done} total={progress.total} /> : null}
       <OverdueBlock today={today} onOpen={onOpen} />
       <PrioritiesBlock today={today} priorities={priorities} onOpen={onOpen} />

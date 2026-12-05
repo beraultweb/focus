@@ -5,6 +5,7 @@ import { updateSettings, useSettings } from '../data/settings';
 import type { ReminderSettings } from '../../supabase/functions/_shared/settings.ts';
 import { Button, SegmentedControl } from '../ui/encre';
 import { loadTheme, setTheme, type ThemePreference } from '../ui/theme';
+import { PushSetting } from './PushCard';
 import { Sheet } from './Sheet';
 
 const THEMES = [
@@ -59,6 +60,7 @@ function RemindersSettings() {
   return (
     <div className="app-field">
       <span className="app-field-label">Rappels</span>
+      <PushSetting />
       <SegmentedControl
         label="Insistance"
         block
