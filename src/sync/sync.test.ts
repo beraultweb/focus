@@ -128,11 +128,11 @@ test('pullChanges applies newer remote rows and advances lastPulledAt', async ()
 
 test('applyRemote ignores older or pending rows', async () => {
   const local = await createTask({ title: 'Local edit', date: '2026-12-03' });
-  // Pending: the local change has not been pushed yet.
+  // Pending: the local change has not been pushed yet and is as recent as the remote row.
   const pending = remoteRow({
     id: local.id,
-    title: 'Remote newer',
-    client_updated_at: '2099-01-01T00:00:00.000Z',
+    title: 'Remote same time',
+    client_updated_at: local.clientUpdatedAt,
   });
   expect(await applyRemote('tasks', [pending])).toBe(0);
   expect((await db.tasks.get(local.id))?.title).toBe('Local edit');

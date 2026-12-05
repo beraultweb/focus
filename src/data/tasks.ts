@@ -162,8 +162,22 @@ export async function listDayTasks(date: string): Promise<Task[]> {
 }
 
 export async function listInboxTasks(): Promise<Task[]> {
-  const rows = await db.tasks.filter((t) => t.date === null && !t.deletedAt).toArray();
+  const rows = await db.tasks
+    .filter((t) => t.date === null && !t.deletedAt && t.recurrence === null)
+    .toArray();
   return rows.sort(byPosition);
+}
+
+/** Repeating tasks (the templates their daily occurrences are made from). */
+export async function listTemplates(): Promise<Task[]> {
+  const rows = await db.tasks
+    .filter((t) => t.date === null && !t.deletedAt && t.recurrence !== null)
+    .toArray();
+  return rows.sort(byPosition);
+}
+
+export function useTemplates(): Task[] | undefined {
+  return useLiveQuery(() => listTemplates(), []);
 }
 
 export function useDayTasks(date: string): Task[] | undefined {
