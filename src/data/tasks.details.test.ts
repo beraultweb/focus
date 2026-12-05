@@ -10,6 +10,7 @@ import {
   toggleTask,
   updateTask,
 } from './tasks';
+import { addDays, localDate } from '../lib/dates';
 
 const DAY = '2026-12-05';
 
@@ -82,4 +83,33 @@ test('upcoming lists deadlines in the next 7 days not planned today', async () =
   const first = await createTask({ title: 'first', date: '2026-12-06' });
   await updateTask(first.id, { deadlineAt: '2026-12-06T09:00:00.000Z' });
   expect((await listUpcomingTasks(DAY)).map((t) => t.title)).toEqual(['first', 'soon']);
+});
+
+test('moving a priority to a day that already has three drops its star', async () => {
+  const day = localDate();
+  const other = addDays(day, 1);
+  for (const title of ['A', 'B', 'C']) await createTask({ title, date: other, isPriority: true });
+  const p = await createTask({ title: 'P', date: day, isPriority: true });
+  await moveTask(p.id, other);
+  expect(await db.tasks.get(p.id)).toMatchObject({ date: other, isPriority: false });
+  const q = await createTask({ title: 'Q', date: day, isPriority: true });
+  await updateTask(q.id, { date: null });
+  expect(await db.tasks.get(q.id)).toMatchObject({ date: null, isPriority: false });
+  const r = await createTask({ title: 'R', date: day, isPriority: true });
+  await updateTask(r.id, { date: addDays(day, 2) });
+  expect(await db.tasks.get(r.id)).toMatchObject({ isPriority: true });
+});
+
+test('repeating tasks missed on past days are not listed as overdue', async () => {
+  const day = localDate();
+  const yesterday = addDays(day, -1);
+  const tpl = await createTask({ title: 'Méditer', date: day });
+  await updateTask(tpl.id, { recurrence: { freq: 'daily' }, date: null });
+  // The template was created today; make it older so yesterday had an occurrence.
+  await db.tasks.update(tpl.id, { createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString() });
+  const { ensureOccurrences } = await import('./recurrence');
+  await ensureOccurrences(yesterday);
+  expect(await db.tasks.filter((t) => t.templateId === tpl.id).count()).toBe(1);
+  await createTask({ title: 'Devis', date: yesterday });
+  expect((await listOverdueTasks(day)).map((t) => t.title)).toEqual(['Devis']);
 });

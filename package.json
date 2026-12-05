@@ -1,7 +1,7 @@
 {
   "name": "focus",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.2.0",
   "description": "Personal productivity PWA: tasks, habits, focus mode and a coach that insists.",
   "license": "MIT",
   "type": "module",
@@ -25,7 +25,8 @@
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "uuid": "^14.0.3"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.1",

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { cx } from '../cx';
 import { Icon, type IconName } from '../Icon';
 import { Check } from './Check';
@@ -10,6 +11,8 @@ export interface HabitRowProps {
   icon?: IconName;
   done?: boolean;
   onToggle?: () => void;
+  /** App addition: makes the name area a button that opens the habit. */
+  onOpen?: () => void;
   className?: string;
 }
 
@@ -21,6 +24,7 @@ export function HabitRow({
   icon,
   done,
   onToggle,
+  onOpen,
   className,
 }: HabitRowProps) {
   return (
@@ -28,9 +32,9 @@ export function HabitRow({
       <div className="en-task-disc" aria-hidden>
         <Icon name={icon || 'repeat'} />
       </div>
-      <div className="en-habit-body">
-        <p className="en-habit-title">{title}</p>
-        <div className="en-habit-meta">
+      <Body onOpen={onOpen} title={title}>
+        <span className="en-habit-title">{title}</span>
+        <span className="en-habit-meta">
           <span className={cx('en-streak', !streak && 'en-streak-zero')}>
             {streak ? `Série ${streak} j` : 'Pas de série'}
           </span>
@@ -42,9 +46,31 @@ export function HabitRow({
             </span>
           ) : null}
           {time ? <span>{time}</span> : null}
-        </div>
-      </div>
+        </span>
+      </Body>
       <Check done={done} title={title} onToggle={onToggle} />
     </div>
+  );
+}
+
+function Body({
+  onOpen,
+  title,
+  children,
+}: {
+  onOpen?: () => void;
+  title: string;
+  children: ReactNode;
+}) {
+  if (!onOpen) return <div className="en-habit-body">{children}</div>;
+  return (
+    <button
+      type="button"
+      className="en-habit-body en-task-open"
+      onClick={onOpen}
+      aria-label={title}
+    >
+      {children}
+    </button>
   );
 }

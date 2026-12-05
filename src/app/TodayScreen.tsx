@@ -1,12 +1,42 @@
+import { useEffect } from 'react';
+import { useDayHabits } from '../data/habits';
+import { ensureOccurrences } from '../data/recurrence';
 import { useDayTasks } from '../data/tasks';
 import type { Task } from '../data/types';
 import { formatDayParts } from '../lib/format';
+import { dayProgress, groupByTimeOfDay } from '../lib/progress';
 import { useToday } from '../lib/useToday';
+import { CoachMessage, DayProgress } from '../ui/encre';
+import { HabitsBlock } from './HabitsBlock';
+import { OverdueBlock } from './OverdueBlock';
+import { PrioritiesBlock } from './PrioritiesBlock';
+import { PRIORITY_LIMIT_TEXT, usePriorityNotice } from './priorityNotice';
+import { Section } from './Section';
 import { TaskList } from './TaskList';
+import { UpcomingBlock } from './UpcomingBlock';
 
-export function TodayScreen({ onOpen }: { onOpen: (t: Task) => void }) {
+export function TodayScreen({
+  onOpen,
+  onOpenHabit,
+}: {
+  onOpen: (t: Task) => void;
+  onOpenHabit: (habitId: string) => void;
+}) {
   const today = useToday();
-  const tasks = useDayTasks(today);
+  useEffect(() => {
+    void ensureOccurrences(today);
+  }, [today]);
+  const all = useDayTasks(today);
+  const tasks = (all ?? []).filter((t) => t.status !== 'dropped');
+  // Three cards; a 4th priority that came from another device falls into the normal list.
+  const priorities = tasks.filter((t) => t.isPriority).slice(0, 3);
+  const others = tasks.filter((t) => !priorities.includes(t));
+  const habitGroups = useDayHabits(today) ?? [];
+  const progress = dayProgress(
+    tasks,
+    habitGroups.flatMap((g) => g.habits),
+  );
+  const refused = usePriorityNotice();
   const { weekday, dayMonth } = formatDayParts(today);
   return (
     <>
@@ -14,10 +44,24 @@ export function TodayScreen({ onOpen }: { onOpen: (t: Task) => void }) {
         <h1>{weekday}</h1>
         <p>{dayMonth}</p>
       </div>
-      {tasks && tasks.length === 0 ? (
+      {progress.total ? <DayProgress done={progress.done} total={progress.total} /> : null}
+      <OverdueBlock today={today} onOpen={onOpen} />
+      <PrioritiesBlock today={today} priorities={priorities} onOpen={onOpen} />
+      {refused ? (
+        <CoachMessage tone="insist" from="Coach">
+          {PRIORITY_LIMIT_TEXT}
+        </CoachMessage>
+      ) : null}
+      <HabitsBlock groups={habitGroups} today={today} onOpen={onOpenHabit} />
+      {all && tasks.length === 0 ? (
         <p className="app-empty">Rien de prévu. Ajoute ta première tâche.</p>
       ) : null}
-      <TaskList label="Tâches du jour" tasks={tasks ?? []} onOpen={onOpen} />
+      {groupByTimeOfDay(others).map((g) => (
+        <Section key={g.label} label={g.label} count={g.tasks.length}>
+          <TaskList label={g.label} tasks={g.tasks} onOpen={onOpen} today={today} />
+        </Section>
+      ))}
+      <UpcomingBlock today={today} onOpen={onOpen} />
     </>
   );
 }
