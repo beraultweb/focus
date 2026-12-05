@@ -2,6 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { RHabit, RLog, RRoutine, RTask } from './reminders.ts';
 import type { PushSub, ReminderStore } from './run.ts';
+import { occurrenceId } from './recurrence.ts';
 import { DEFAULT_SETTINGS, settingsFromRow } from './settings.ts';
 import { addDays, zonedDate } from './time.ts';
 
@@ -101,8 +102,22 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
         db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', userId),
       ]);
 
+      // An occurrence moved to another day or to the inbox keeps its id: load it wherever it is,
+      // or the template would bring back a reminder for today.
+      const ids = (check(templates) as Row[]).flatMap((t) =>
+        [yesterday, today, addDays(today, 1)].map((d) => occurrenceId(t.id as string, d)),
+      );
+      const occurrences = ids.length
+        ? check(await db.from('tasks').select(TASK_COLUMNS).eq('user_id', userId).in('id', ids))
+        : [];
+
       const tasks = new Map<string, RTask>();
-      for (const r of [...check(around), ...check(deadlines), ...check(templates)] as Row[]) {
+      for (const r of [
+        ...check(around),
+        ...check(deadlines),
+        ...check(templates),
+        ...occurrences,
+      ] as Row[]) {
         tasks.set(r.id as string, toTask(r));
       }
       return {
