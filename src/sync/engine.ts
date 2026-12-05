@@ -7,6 +7,8 @@ import { pushOutbox } from './push';
 export interface SyncOptions {
   intervalMs?: number;
   debounceMs?: number;
+  /** Called after each pull that worked. */
+  onPulled?: () => void;
 }
 
 /**
@@ -17,7 +19,7 @@ export interface SyncOptions {
 export function startSync(
   backend: SyncBackend,
   getUserId: () => string | null,
-  { intervalMs = 15_000, debounceMs = 500 }: SyncOptions = {},
+  { intervalMs = 15_000, debounceMs = 500, onPulled }: SyncOptions = {},
 ): () => void {
   let running = false;
   let again = false;
@@ -38,6 +40,7 @@ export function startSync(
         unsubscribe = backend.subscribe(userId, (table, row) => void applyRemote(table, [row]));
       await pushOutbox(backend, userId);
       await pullChanges(backend);
+      onPulled?.();
     } catch {
       // Offline or server error: the outbox is kept and the next trigger retries.
     } finally {

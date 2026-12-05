@@ -3,6 +3,7 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/settings.ts';
 import { applyRemote } from '../sync/apply';
 import { db } from './db';
+import { fakeDevice } from '../push/fakeDevice';
 import { getSettings, settingsId, syncTimezone, updateSettings, useSettings } from './settings';
 
 const USER = '00000000-0000-4000-8000-00000000000a';
@@ -69,7 +70,8 @@ test('a settings row from the server replaces the local one', async () => {
   expect(await getSettings()).toMatchObject({ insistence: 'kick', morningTime: '07:00' });
 });
 
-test("syncTimezone writes the device's zone when it changed", async () => {
+test("syncTimezone writes the iPhone's zone when it changed", async () => {
+  fakeDevice({ iphone: true, standalone: true });
   await syncTimezone();
   expect(await db.settings.count()).toBe(0); // the device is in Europe/Paris, like the default
   vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
@@ -80,4 +82,14 @@ test("syncTimezone writes the device's zone when it changed", async () => {
   expect((await getSettings()).timezone).toBe('America/New_York');
   await syncTimezone();
   expect(await db.outbox.filter((e) => e.table === 'settings').count()).toBe(1);
+});
+
+test('a computer never writes its time zone: reminders follow the iPhone', async () => {
+  fakeDevice({ iphone: false, standalone: false });
+  vi.spyOn(Intl.DateTimeFormat.prototype, 'resolvedOptions').mockReturnValue({
+    ...new Intl.DateTimeFormat().resolvedOptions(),
+    timeZone: 'UTC',
+  });
+  await syncTimezone();
+  expect(await db.settings.count()).toBe(0);
 });

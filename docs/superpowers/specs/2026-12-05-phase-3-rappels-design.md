@@ -100,7 +100,7 @@ Une tâche n'est concernée que si elle est **ouverte** (ni faite, ni abandonné
 
 **Les autres** : une tâche datée du jour avec une heure (`time`), ni priorité ni échéance → un rappel à `time`. Une habitude prévue aujourd'hui, pas encore cochée, avec `reminder_time` → un rappel. Une routine avec `reminder_time` → un rappel si au moins une de ses habitudes prévues aujourd'hui n'est pas cochée.
 
-**Heures de silence** : un rappel dont l'heure tombe entre `quiet_start` et `quiet_end` (la plage peut passer minuit) **n'est pas envoyé et n'est pas reporté** **[choix Claude]** ; les paliers d'avant et d'après ont eu ou auront lieu.
+**Heures de silence** : un rappel dont l'heure tombe entre `quiet_start` et `quiet_end` (la plage peut passer minuit) **n'est pas envoyé et n'est pas reporté** **[choix Claude]** ; les paliers d'avant et d'après ont eu ou auront lieu. Exception, ajoutée après la relecture finale **[choix Claude]** : si l'échéance du jour tombe pendant le silence du soir (« à rendre ce soir, 23 h 59 »), un **dernier rappel** part 15 min avant `quiet_start` et remplace ce qui tombait dans ce quart d'heure, sinon la montée en pression s'arrêterait à l'après-midi.
 
 **Ça s'arrête quand c'est coché** : l'état est relu à chaque minute ; une tâche faite, abandonnée ou supprimée n'a plus de rappel dû.
 
