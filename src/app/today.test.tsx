@@ -19,7 +19,7 @@ async function addTask(title: string, chip?: string) {
 test('add a task in two taps', async () => {
   render(<Shell />);
   await addTask('Appeler la banque');
-  const list = screen.getByRole('list', { name: 'Tâches du jour' });
+  const list = await screen.findByRole('list', { name: 'À tout moment' });
   expect(await within(list).findByText('Appeler la banque')).toBeInTheDocument();
 });
 

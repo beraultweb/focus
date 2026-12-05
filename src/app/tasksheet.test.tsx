@@ -1,0 +1,115 @@
+import { fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { db } from '../data/db';
+import { createTask } from '../data/tasks';
+import { localDate } from '../lib/dates';
+import { Shell } from './Shell';
+
+beforeEach(async () => {
+  await db.delete();
+  await db.open();
+});
+
+const today = () => localDate();
+const byTitle = (title: string) => db.tasks.filter((t) => t.title === title).first();
+
+async function openAdd() {
+  await userEvent.click(screen.getByRole('button', { name: 'Ajouter une tâche' }));
+  return screen.findByRole('dialog', { name: 'Nouvelle tâche' });
+}
+
+test('"Ce soir" plans the task tonight at 19 h', async () => {
+  render(<Shell />);
+  const sheet = await openAdd();
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Ce soir' }));
+  await userEvent.type(
+    within(sheet).getByRole('textbox', { name: 'Nouvelle tâche' }),
+    'Lire{Enter}',
+  );
+  await vi.waitFor(async () => expect(await byTitle('Lire')).toBeTruthy());
+  const t = await byTitle('Lire');
+  expect(t).toMatchObject({ date: today(), time: '19:00' });
+  const list = await screen.findByRole('list', { name: 'Soir' });
+  expect(within(list).getByText('Lire')).toBeInTheDocument();
+});
+
+test('the star in quick add makes a priority, a fourth is refused', async () => {
+  render(<Shell />);
+  let sheet = await openAdd();
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Prioritaire' }));
+  await userEvent.type(
+    within(sheet).getByRole('textbox', { name: 'Nouvelle tâche' }),
+    'Dossier{Enter}',
+  );
+  await vi.waitFor(async () => expect((await byTitle('Dossier'))?.isPriority).toBe(true));
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
+  await createTask({ title: 'Banque', date: today(), isPriority: true });
+  await createTask({ title: 'Sport', date: today(), isPriority: true });
+  sheet = await openAdd();
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Prioritaire' }));
+  await userEvent.type(
+    within(sheet).getByRole('textbox', { name: 'Nouvelle tâche' }),
+    'Ménage{Enter}',
+  );
+  expect(await within(sheet).findByText(/Trois priorités, c'est le maximum/)).toBeInTheDocument();
+  const m = await byTitle('Ménage');
+  expect(m).toMatchObject({ date: today(), isPriority: false });
+});
+
+test('setting a deadline shows the tag on the card', async () => {
+  await createTask({ title: 'Rendre le rapport', date: today() });
+  render(<Shell />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Rendre le rapport' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Rendre le rapport' });
+  const prep = within(sheet).getByRole('checkbox', { name: 'À préparer la veille' });
+  expect(prep).toBeDisabled();
+  fireEvent.change(within(sheet).getByLabelText('Échéance'), {
+    target: { value: `${today()}T14:00` },
+  });
+  await vi.waitFor(() => expect(prep).toBeEnabled());
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
+  const list = await screen.findByRole('list', { name: 'À tout moment' });
+  expect(await within(list).findByText(/avant 14 h/)).toBeInTheDocument();
+});
+
+test('choosing "Certains jours" turns the task into a recurring template', async () => {
+  const sport = await createTask({ title: 'Sport', date: today() });
+  render(<Shell />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Sport' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Sport' });
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Certains jours' }));
+  const wanted = ['Lundi', 'Mercredi', 'Vendredi'];
+  for (const day of ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche']) {
+    const chip = await within(sheet).findByRole('button', { name: day });
+    const on = chip.getAttribute('aria-pressed') === 'true';
+    if (on !== wanted.includes(day)) await userEvent.click(chip);
+  }
+  await vi.waitFor(async () =>
+    // By id: today's occurrence, made from the template, has the same title.
+    expect(await db.tasks.get(sport.id)).toMatchObject({
+      date: null,
+      recurrence: { freq: 'weekly', days: [1, 3, 5] },
+    }),
+  );
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
+  await userEvent.click(screen.getByRole('button', { name: /boîte/i }));
+  const list = await screen.findByRole('list', { name: 'Tâches récurrentes' });
+  expect(within(list).getByText('Sport')).toBeInTheDocument();
+  expect(within(list).getByText('Lun., mer., ven.')).toBeInTheDocument();
+});
+
+test('Escape closes the sheet and focus returns to the task', async () => {
+  await createTask({ title: 'Lire', date: today() });
+  render(<Shell />);
+  const opener = await screen.findByRole('button', { name: 'Lire' });
+  await userEvent.click(opener);
+  const sheet = await screen.findByRole('dialog', { name: 'Lire' });
+  expect(sheet.contains(document.activeElement)).toBe(true);
+  for (let i = 0; i < 30; i++) {
+    await userEvent.tab();
+    expect(sheet.contains(document.activeElement)).toBe(true);
+  }
+  await userEvent.keyboard('{Escape}');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Lire' })).toHaveFocus();
+});

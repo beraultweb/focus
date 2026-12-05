@@ -6,10 +6,21 @@ export interface Recurrence {
   interval?: number;
 }
 
-/** A task as stored on the device. Mirrors public.tasks in camelCase. */
-export interface Task {
+/** The tables the sync engine keeps in step with Supabase (server names). */
+export type SyncedTable = 'tasks' | 'routines' | 'habits' | 'habit_logs';
+
+/** Columns every synced row has. */
+export interface Synced {
   id: string;
   userId: string | null;
+  createdAt: string;
+  updatedAt: string | null; // set by the server
+  clientUpdatedAt: string;
+  deletedAt: string | null;
+}
+
+/** A task as stored on the device. Mirrors public.tasks in camelCase. */
+export interface Task extends Synced {
   title: string;
   note: string | null;
   date: string | null; // 'YYYY-MM-DD', null = inbox
@@ -23,15 +34,33 @@ export interface Task {
   position: number;
   recurrence: Recurrence | null;
   templateId: string | null;
-  createdAt: string;
-  updatedAt: string | null; // set by the server
-  clientUpdatedAt: string;
-  deletedAt: string | null;
+}
+
+export interface Routine extends Synced {
+  name: string;
+  reminderTime: string | null; // 'HH:MM'
+  position: number;
+}
+
+export interface Habit extends Synced {
+  name: string;
+  icon: string | null;
+  days: number[]; // ISO weekdays 1-7; empty = every day
+  reminderTime: string | null; // 'HH:MM'
+  routineId: string | null;
+  position: number;
+  archived: boolean;
+}
+
+/** A habit done on a day. Unchecking soft-deletes it. */
+export interface HabitLog extends Synced {
+  habitId: string;
+  date: string; // 'YYYY-MM-DD'
 }
 
 export interface OutboxEntry {
   seq?: number;
-  table: 'tasks';
+  table: SyncedTable;
   rowId: string;
   queuedAt: string;
 }

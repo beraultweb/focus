@@ -6,15 +6,17 @@ Installable web app (PWA) for iPhone, iPad, Mac and Windows. **Offline-first**, 
 
 [![CI](https://github.com/beraultweb/focus/actions/workflows/ci.yml/badge.svg)](https://github.com/beraultweb/focus/actions/workflows/ci.yml)
 
+<p align="center"><img src="docs/images/today.jpg" alt="The Today screen: day progress, the three priorities, habits by routine and tasks by time of day" width="320"></p>
+
 ## Roadmap
 
-| Phase         | Content                                                            | Status      |
-| ------------- | ------------------------------------------------------------------ | ----------- |
-| 1. Foundation | PWA, e-mail code sign-in, offline-first sync, tasks                | In progress |
-| 2. Daily core | Today screen, 3 priorities, deadlines, inbox, habits and streaks   | Planned     |
-| 3. Reminders  | Web Push, escalating reminders, quiet hours, rule-based coach      | Planned     |
-| 4. Focus      | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension | Planned     |
-| 5. Review     | Evening review, plan tomorrow, stats, optional AI coach            | Planned     |
+| Phase         | Content                                                            | Status  |
+| ------------- | ------------------------------------------------------------------ | ------- |
+| 1. Foundation | PWA, e-mail code sign-in, offline-first sync, tasks                | Done    |
+| 2. Daily core | Today screen, 3 priorities, deadlines, inbox, habits and streaks   | Done    |
+| 3. Reminders  | Web Push, escalating reminders, quiet hours, rule-based coach      | Planned |
+| 4. Focus      | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension | Planned |
+| 5. Review     | Evening review, plan tomorrow, stats, optional AI coach            | Planned |
 
 Design: [docs/superpowers/specs](docs/superpowers/specs/2026-12-03-app-focus-design.md) · Plans: [docs/superpowers/plans](docs/superpowers/plans)
 
