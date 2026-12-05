@@ -1,11 +1,12 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Habit, HabitLog, MetaEntry, OutboxEntry, Routine, Task } from './types';
+import type { Habit, HabitLog, MetaEntry, OutboxEntry, Routine, Settings, Task } from './types';
 
 export class FocusDB extends Dexie {
   tasks!: EntityTable<Task, 'id'>;
   routines!: EntityTable<Routine, 'id'>;
   habits!: EntityTable<Habit, 'id'>;
   habitLogs!: EntityTable<HabitLog, 'id'>;
+  settings!: EntityTable<Settings, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'seq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -27,6 +28,7 @@ export class FocusDB extends Dexie {
         const old = await tx.table<MetaEntry, string>('meta').get('lastPulledAt');
         if (old) await tx.table('meta').put({ key: 'lastPulledAt:tasks', value: old.value });
       });
+    this.version(3).stores({ settings: 'id' });
   }
 }
 

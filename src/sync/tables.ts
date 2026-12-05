@@ -5,11 +5,13 @@ import type {
   HabitLog,
   Recurrence,
   Routine,
+  Settings,
   Synced,
   SyncedTable,
   Task,
   TaskStatus,
 } from '../data/types';
+import { settingsFromRow } from '../../supabase/functions/_shared/settings.ts';
 
 /** A row as Supabase sends and receives it (snake_case). */
 export interface Row {
@@ -166,7 +168,26 @@ export const TABLES: Record<SyncedTable, TableSpec> = {
       date: r.date as string,
     }),
   },
+  settings: {
+    local: () => db.settings as unknown as Table<Synced, string>,
+    toRow: (row, u) => {
+      const s = row as Settings;
+      return {
+        ...common(s, u),
+        timezone: s.timezone,
+        insistence: s.insistence,
+        morning_time: s.morningTime,
+        afternoon_time: s.afternoonTime,
+        late_afternoon_time: s.lateAfternoonTime,
+        prep_time: s.prepTime,
+        review_time: s.reviewTime,
+        quiet_start: s.quietStart,
+        quiet_end: s.quietEnd,
+      };
+    },
+    fromRow: (r): Settings => ({ ...fromCommon(r), ...settingsFromRow(r) }),
+  },
 };
 
 /** Pull order: parents before children, so a log never arrives before its habit. */
-export const TABLE_ORDER: SyncedTable[] = ['routines', 'habits', 'habit_logs', 'tasks'];
+export const TABLE_ORDER: SyncedTable[] = ['settings', 'routines', 'habits', 'habit_logs', 'tasks'];

@@ -1,6 +1,9 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
+import { ensureOccurrences } from '../data/recurrence';
+import { localDate } from '../lib/dates';
+import { useOpenLinks } from '../push/openLinks';
 import type { Task } from '../data/types';
 import { IconButton, TabBar, type TabItem } from '../ui/encre';
 import { AddTaskSheet } from './AddTaskSheet';
@@ -36,6 +39,22 @@ export function Shell() {
   const [routineId, setRoutineId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
   const canAdd = tab === 'today' || tab === 'inbox' || tab === 'habits';
+  /** A notification's task may not be on the device yet (today's occurrence, a pull in progress). */
+  async function openLinkedTask(id: string) {
+    await ensureOccurrences(localDate());
+    for (let i = 0; i < 10; i++) {
+      const t = await db.tasks.get(id);
+      if (t) {
+        setOpened(t);
+        return;
+      }
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  useOpenLinks(
+    (id) => void openLinkedTask(id),
+    (id) => setHabitId(id),
+  );
 
   return (
     <div className="en-screen app-shell">
