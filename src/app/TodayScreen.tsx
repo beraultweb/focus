@@ -8,6 +8,7 @@ import { dayProgress, groupByTimeOfDay } from '../lib/progress';
 import { useToday } from '../lib/useToday';
 import { CoachMessage, DayProgress } from '../ui/encre';
 import { HabitsBlock } from './HabitsBlock';
+import { MomentCoach } from './MomentCoach';
 import { OverdueBlock } from './OverdueBlock';
 import { PrioritiesBlock } from './PrioritiesBlock';
 import { PushCard } from './PushCard';
@@ -53,7 +54,9 @@ export function TodayScreen({
         <CoachMessage tone="insist" from="Coach">
           {PRIORITY_LIMIT_TEXT}
         </CoachMessage>
-      ) : null}
+      ) : (
+        <MomentCoach priorities={priorities} habits={habitGroups.flatMap((g) => g.habits)} />
+      )}
       <HabitsBlock groups={habitGroups} today={today} onOpen={onOpenHabit} />
       {all && tasks.length === 0 ? (
         <p className="app-empty">Rien de prévu. Ajoute ta première tâche.</p>

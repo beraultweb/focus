@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { InstallGate } from './app/InstallGuide';
 import { Shell } from './app/Shell';
 import { SignIn } from './auth/SignIn';
 import { isConfigured, supabase } from './auth/supabase';
@@ -29,6 +30,5 @@ export default function App() {
     );
   }
   if (loading) return null;
-  if (!userId) return <SignIn />;
-  return <Shell />;
+  return <InstallGate>{userId ? <Shell /> : <SignIn />}</InstallGate>;
 }
