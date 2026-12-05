@@ -92,15 +92,29 @@ export type TaskPatch = Partial<
  * Edits a task. A deadline on a task without a day plans it for the deadline's day (spec §5.3);
  * removing the deadline also removes « à préparer la veille ».
  */
-export function updateTask(id: string, patch: TaskPatch): Promise<void> {
+export async function updateTask(id: string, patch: TaskPatch): Promise<void> {
+  const before = await db.tasks.get(id);
+  if (!before) return;
+  let target = patch.date !== undefined ? patch.date : before.date;
+  if (patch.deadlineAt && target === null) target = localDate(new Date(patch.deadlineAt));
+  const dropStar = await losesStar(before, target);
   return update(id, (t) => {
     const next: Partial<Task> = { ...patch };
     if (patch.title !== undefined) next.title = patch.title.trim().slice(0, TITLE_MAX) || t.title;
-    const date = patch.date !== undefined ? patch.date : t.date;
-    if (patch.deadlineAt && date === null) next.date = localDate(new Date(patch.deadlineAt));
+    if (target !== t.date) next.date = target;
     if (patch.deadlineAt === null) next.needsPrep = false;
+    if (dropStar) next.isPriority = false;
     return next;
   });
+}
+
+/**
+ * A priority keeps its star only on a day: one moved to the inbox, made repeating, or moved to
+ * a day that already has three priorities loses it (the server would refuse a fourth).
+ */
+async function losesStar(t: Task, date: string | null): Promise<boolean> {
+  if (!t.isPriority || date === t.date) return false;
+  return date === null || (await prioritiesOn(date, t.id)) >= PRIORITY_MAX;
 }
 
 /**
@@ -127,8 +141,11 @@ export function dropTask(id: string): Promise<void> {
 }
 
 /** Plans a task on another day (null = inbox). */
-export function moveTask(id: string, date: string | null): Promise<void> {
-  return update(id, () => ({ date }));
+export async function moveTask(id: string, date: string | null): Promise<void> {
+  const before = await db.tasks.get(id);
+  if (!before) return;
+  const dropStar = await losesStar(before, date);
+  return update(id, () => (dropStar ? { date, isPriority: false } : { date }));
 }
 
 const byPosition = (a: Task, b: Task) => a.position - b.position;
