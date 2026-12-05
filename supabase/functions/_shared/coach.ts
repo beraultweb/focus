@@ -1,0 +1,182 @@
+// The coach's words: a catalogue per situation, in the Encre tone (demanding but kind, never
+// guilt). Notifications and the message of the moment on Today both come from here.
+import type { CoachSituation } from './reminders.ts';
+import type { ReminderSettings } from './settings.ts';
+import { formatHour, zonedDate, zonedTime } from './time.ts';
+
+export const CATALOG: Record<CoachSituation, readonly string[]> = {
+  step1: [
+    "C'est pour aujourd'hui, {deadline}. Un premier pas ce matin et le reste suivra.",
+    "Échéance aujourd'hui, {deadline}. Commence par la partie la plus simple.",
+    "Aujourd'hui, {deadline}. Bloque un moment ce matin, tu seras tranquille cet après-midi.",
+  ],
+  step2: [
+    "Il reste quelques heures : {deadline}. C'est le bon moment pour t'y mettre.",
+    "{deadline}, et ce n'est pas encore fait. Dix minutes suffisent pour démarrer.",
+    'On approche : {deadline}. Mets le reste de côté et attaque.',
+  ],
+  step2b: [
+    'Plus que deux heures. Lance-toi maintenant, pas dans dix minutes.',
+    "Deux heures avant l'échéance. C'est maintenant que ça se joue.",
+    'Le temps file : {deadline}. Ferme le reste et concentre-toi là-dessus.',
+  ],
+  step3: [
+    "Plus qu'une heure. Tu t'y mets maintenant ?",
+    "Une heure avant l'échéance. C'est le moment de finir, pas de commencer autre chose.",
+    'Dernière ligne droite : {deadline}. Tout le reste peut attendre.',
+  ],
+  step4: [
+    "C'est l'heure. Termine-la ou décide quoi en faire, mais ne la laisse pas filer.",
+    "L'échéance, c'est maintenant. Un dernier effort ?",
+    "C'est maintenant. Fais ce que tu peux, et coche quand c'est fait.",
+  ],
+  after: [
+    "L'échéance est passée, mais ce n'est pas trop tard. Finis-la, même imparfaite.",
+    "Toujours pas cochée. Qu'est-ce qui bloque ? Commence par la plus petite étape.",
+    "Elle t'attend encore. Mieux vaut fait que parfait.",
+    "Encore là. Dix minutes maintenant, et tu n'y penses plus.",
+  ],
+  priority1: [
+    "C'est une de tes priorités du jour. Par quoi tu commences ?",
+    "Priorité du jour. Le plus dur, c'est de démarrer : fais-le ce matin.",
+    "Tu l'as choisie pour aujourd'hui. Garde-lui un créneau ce matin.",
+  ],
+  priority2: [
+    "Ta priorité n'est pas encore faite. L'après-midi commence : c'est maintenant.",
+    'Mi-journée, et cette priorité attend toujours. Vingt minutes dessus, maintenant ?',
+    "Tu l'as choisie ce matin. Tiens parole : attaque-la maintenant.",
+  ],
+  priority3: [
+    "La journée avance et ta priorité n'est pas cochée. Il est encore temps.",
+    "Fin d'après-midi. Si tu ne fais qu'une chose avant ce soir, c'est celle-là.",
+    "Dernier rappel pour aujourd'hui. Fais-la maintenant, ou replanifie-la honnêtement.",
+  ],
+  later: [
+    "À rendre {deadline}. Avance un peu aujourd'hui, tu te remercieras.",
+    "Échéance {deadline}. Un petit morceau aujourd'hui, et ce sera plus léger.",
+    "{deadline} : ça paraît loin, mais un pas aujourd'hui change tout.",
+  ],
+  eve: [
+    "{deadline}. Prépare ce qu'il faut ce soir pour démarrer vite demain.",
+    "C'est pour demain, {deadline}. Un coup d'œil ce soir ?",
+    "Demain, c'est le jour. Note par quoi tu commenceras.",
+  ],
+  prep: [
+    "À préparer aujourd'hui : c'est pour {deadline}.",
+    "Pour que tout soit prêt {deadline}, c'est aujourd'hui qu'il faut s'en occuper.",
+    "C'est la veille : prépare-la aujourd'hui, demain sera plus simple.",
+  ],
+  prepLast: [
+    "C'est l'heure de la préparer. Demain, tu te remercieras.",
+    "Prépare-la maintenant : c'est pour {deadline}.",
+    "Dernier moment pour la préparer ce soir. Allez, on s'y met.",
+  ],
+  simple: ["C'est l'heure.", "C'est le moment prévu. On y va ?", "Tu l'avais prévue maintenant."],
+  habit: [
+    "C'est l'heure de ton habitude.",
+    'Un petit geste maintenant, et ta série continue.',
+    "Ton habitude t'attend. Deux minutes suffisent pour commencer.",
+  ],
+  routine: [
+    "C'est l'heure de ta routine.",
+    "Ta routine commence. Une habitude après l'autre.",
+    'On enchaîne ta routine ?',
+  ],
+  momentDeadline: [
+    "« {title} » est à rendre {deadline}. C'est maintenant que ça compte.",
+    'Il reste peu de temps pour « {title} » : {deadline}. Concentre-toi dessus.',
+    '« {title} », {deadline}. Ferme le reste et finis-la.',
+  ],
+  momentPriorityLate: [
+    "« {title} » n'est pas encore faite. L'après-midi est le bon moment.",
+    'Ta priorité « {title} » attend toujours. Vingt minutes dessus ?',
+    "Il reste « {title} ». Si tu ne fais qu'une chose, fais celle-là.",
+  ],
+  momentStreak: [
+    'Ta série « {title} » est en jeu. Coche-la avant ce soir.',
+    'Tu tiens « {title} » depuis plusieurs jours. Ce soir aussi ?',
+    "« {title} » n'est pas encore cochée aujourd'hui. Garde ta série.",
+  ],
+  momentMorning: [
+    "Bonjour. Tes priorités t'attendent : commence par la plus difficile.",
+    'Nouvelle journée. Choisis par quelle priorité tu commences.',
+    'Ce matin, une priorité avant tout le reste.',
+  ],
+  momentBravo: [
+    'Toutes tes priorités sont faites. Bravo, profite.',
+    'Priorités du jour : faites. Belle journée.',
+    "Tu as tenu tes priorités. Le reste, c'est du bonus.",
+  ],
+};
+
+/** FNV-1a: a small stable hash, so the same seed always picks the same words. */
+function hash(s: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193);
+  }
+  return h >>> 0;
+}
+
+/**
+ * The coach's sentence for a situation. `seed` fixes the choice (target and day for a
+ * notification, the day for Today); `nth` moves to the next variant, so two steps in a row
+ * never say the same thing.
+ */
+export function coachText(
+  situation: CoachSituation,
+  seed: string,
+  nth: number,
+  params: { deadline?: string; title?: string } = {},
+): string {
+  const variants = CATALOG[situation];
+  const text = variants[(hash(seed) + nth) % variants.length]
+    .replaceAll('{deadline}', params.deadline ?? '')
+    .replaceAll('{title}', params.title ?? '');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+export interface Moment {
+  situation: CoachSituation;
+  text: string;
+  tone: 'calm' | 'insist';
+}
+
+/** The one message the coach shows on Today right now, or null (spec §5.5 order). */
+export function coachOfMoment(
+  now: Date,
+  s: ReminderSettings,
+  input: {
+    priorities: Array<{ title: string; deadlineAt: string | null; done: boolean }>;
+    habits: Array<{ name: string; streak: number; done: boolean }>;
+  },
+): Moment | null {
+  const tz = s.timezone;
+  const seed = zonedDate(now, tz);
+  const hhmm = zonedTime(now, tz);
+  const say = (situation: CoachSituation, tone: Moment['tone'], title = '', deadline = '') => ({
+    situation,
+    tone,
+    text: coachText(situation, seed, 0, { title, deadline }),
+  });
+  const open = input.priorities.filter((p) => !p.done);
+
+  const urgent = open.find((p) => {
+    if (!p.deadlineAt) return false;
+    const left = Date.parse(p.deadlineAt) - now.getTime();
+    return left > 0 && left <= 3 * 3_600_000;
+  });
+  if (urgent) {
+    const deadline = `avant ${formatHour(zonedTime(new Date(urgent.deadlineAt!), tz))}`;
+    return say('momentDeadline', 'insist', urgent.title, deadline);
+  }
+  if (open.length && hhmm >= s.afternoonTime) {
+    return say('momentPriorityLate', 'insist', open[0].title);
+  }
+  const streak = input.habits.find((h) => h.streak >= 3 && !h.done);
+  if (streak && hhmm >= s.lateAfternoonTime) return say('momentStreak', 'insist', streak.name);
+  if (open.length && hhmm < s.afternoonTime) return say('momentMorning', 'calm');
+  if (input.priorities.length && !open.length) return say('momentBravo', 'calm');
+  return null;
+}

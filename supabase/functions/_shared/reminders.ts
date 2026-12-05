@@ -1,6 +1,7 @@
 // Which reminders a user gets on a day, and which are due now. Pure: no network, no clock, no
 // storage. The Edge Function sends what dueReminders returns; the app shows nextReminder.
 // Rules: docs/superpowers/specs/2026-12-05-phase-3-rappels-design.md §5.3.
+import { coachText } from './coach.ts';
 import { isoWeekday, occurrenceId, occursOn, type Recurrence } from './recurrence.ts';
 import { isQuiet, type ReminderSettings } from './settings.ts';
 import { addDays, formatHour, zonedDate, zonedInstant, zonedTime } from './time.ts';
@@ -86,6 +87,7 @@ export interface Reminder {
   title: string;
   situation: CoachSituation;
   deadline: string | null; // « avant 14 h », « demain avant 14 h », « jeudi avant 14 h »
+  body: string; // the coach's words for this step
 }
 
 /** How late a reminder may still be sent (a missed cron minute loses nothing). */
@@ -248,6 +250,7 @@ export function plannedReminders(day: string, data: ReminderData): Reminder[] {
         title,
         situation: p.situation,
         deadline: p.deadline,
+        body: coachText(p.situation, `${targetId}:${day}`, nth, { deadline: p.deadline ?? '' }),
       }),
     );
   };
