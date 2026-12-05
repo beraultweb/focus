@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { useDayHabits } from '../data/habits';
 import { ensureOccurrences } from '../data/recurrence';
 import { useDayTasks } from '../data/tasks';
 import type { Task } from '../data/types';
@@ -6,6 +7,7 @@ import { formatDayParts } from '../lib/format';
 import { dayProgress, groupByTimeOfDay } from '../lib/progress';
 import { useToday } from '../lib/useToday';
 import { CoachMessage, DayProgress } from '../ui/encre';
+import { HabitsBlock } from './HabitsBlock';
 import { OverdueBlock } from './OverdueBlock';
 import { PrioritiesBlock } from './PrioritiesBlock';
 import { PRIORITY_LIMIT_TEXT, usePriorityNotice } from './priorityNotice';
@@ -13,7 +15,13 @@ import { Section } from './Section';
 import { TaskList } from './TaskList';
 import { UpcomingBlock } from './UpcomingBlock';
 
-export function TodayScreen({ onOpen }: { onOpen: (t: Task) => void }) {
+export function TodayScreen({
+  onOpen,
+  onOpenHabit,
+}: {
+  onOpen: (t: Task) => void;
+  onOpenHabit: (habitId: string) => void;
+}) {
   const today = useToday();
   useEffect(() => {
     void ensureOccurrences(today);
@@ -22,7 +30,11 @@ export function TodayScreen({ onOpen }: { onOpen: (t: Task) => void }) {
   const tasks = (all ?? []).filter((t) => t.status !== 'dropped');
   const priorities = tasks.filter((t) => t.isPriority);
   const others = tasks.filter((t) => !t.isPriority);
-  const progress = dayProgress(tasks, []);
+  const habitGroups = useDayHabits(today) ?? [];
+  const progress = dayProgress(
+    tasks,
+    habitGroups.flatMap((g) => g.habits),
+  );
   const refused = usePriorityNotice();
   const { weekday, dayMonth } = formatDayParts(today);
   return (
@@ -39,6 +51,7 @@ export function TodayScreen({ onOpen }: { onOpen: (t: Task) => void }) {
           {PRIORITY_LIMIT_TEXT}
         </CoachMessage>
       ) : null}
+      <HabitsBlock groups={habitGroups} today={today} onOpen={onOpenHabit} />
       {all && tasks.length === 0 ? (
         <p className="app-empty">Rien de prévu. Ajoute ta première tâche.</p>
       ) : null}
