@@ -7,6 +7,7 @@ import { AddTaskSheet } from './AddTaskSheet';
 import { AddHabitSheet, HabitSheet } from './HabitSheet';
 import { HabitsScreen } from './HabitsScreen';
 import { RoutineSheet } from './RoutineSheet';
+import { SettingsSheet } from './SettingsSheet';
 import { InboxScreen } from './InboxScreen';
 import { SyncBadge } from './SyncBadge';
 import { TaskSheet } from './TaskSheet';
@@ -33,21 +34,25 @@ export function Shell() {
   const [addingHabit, setAddingHabit] = useState<{ routineId: string | null } | null>(null);
   const [habitId, setHabitId] = useState<string | null>(null);
   const [routineId, setRoutineId] = useState<string | null>(null);
+  const [settings, setSettings] = useState(false);
   const canAdd = tab === 'today' || tab === 'inbox' || tab === 'habits';
 
   return (
     <div className="en-screen app-shell">
       <div className="en-screen-head">
         <SyncBadge />
-        {tab === 'habits' ? (
-          <IconButton
-            label="Ajouter une habitude"
-            icon="plus"
-            onClick={() => setAddingHabit({ routineId: null })}
-          />
-        ) : canAdd ? (
-          <IconButton label="Ajouter une tâche" icon="plus" onClick={() => setAdding(true)} />
-        ) : null}
+        <div className="app-head-actions">
+          <IconButton label="Réglages" icon="menu" tone="soft" onClick={() => setSettings(true)} />
+          {tab === 'habits' ? (
+            <IconButton
+              label="Ajouter une habitude"
+              icon="plus"
+              onClick={() => setAddingHabit({ routineId: null })}
+            />
+          ) : canAdd ? (
+            <IconButton label="Ajouter une tâche" icon="plus" onClick={() => setAdding(true)} />
+          ) : null}
+        </div>
       </div>
       {tab === 'today' ? <TodayScreen onOpen={onOpen} onOpenHabit={setHabitId} /> : null}
       {tab === 'inbox' ? <InboxScreen onOpen={onOpen} /> : null}
@@ -82,6 +87,7 @@ export function Shell() {
       {routineId ? (
         <RoutineSheet key={routineId} id={routineId} onClose={() => setRoutineId(null)} />
       ) : null}
+      {settings ? <SettingsSheet onClose={() => setSettings(false)} /> : null}
       {openTask && !openTask.deletedAt ? (
         <TaskSheet key={openTask.id} task={openTask} onClose={() => setOpened(null)} />
       ) : null}

@@ -297,3 +297,13 @@ body,
   min-width: 44px;
   justify-content: center;
 }
+.app-head-actions {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.app-version {
+  text-align: center;
+  font-size: 13px;
+}
