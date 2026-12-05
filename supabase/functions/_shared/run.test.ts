@@ -1,0 +1,141 @@
+import type { Reminder, RTask } from './reminders.ts';
+import {
+  payloadOf,
+  runReminders,
+  sameSecret,
+  type PushPayload,
+  type PushSender,
+  type PushSub,
+  type ReminderStore,
+} from './run.ts';
+import { DEFAULT_SETTINGS } from './settings.ts';
+import { zonedInstant } from './time.ts';
+
+const D = '2026-12-07';
+const NOW = zonedInstant(D, '10:02', 'Europe/Paris');
+
+const dueTask: RTask = {
+  id: 't1',
+  title: 'Dossier',
+  date: D,
+  time: '10:00',
+  deadlineAt: null,
+  needsPrep: false,
+  isPriority: false,
+  status: 'open',
+  recurrence: null,
+  templateId: null,
+  createdAt: '2026-12-01T09:00:00Z',
+  deletedAt: null,
+};
+
+const sub = (id: string): PushSub => ({
+  id,
+  endpoint: `https://push/${id}`,
+  p256dh: 'k',
+  auth: 'a',
+});
+
+/** In-memory store: one shared reminder_log, so two runs see each other's claims. */
+function fakeStore(users: Record<string, { tasks: RTask[]; subs: PushSub[] }>, failing = '') {
+  const log = new Set<string>();
+  const deleted: string[] = [];
+  const store: ReminderStore = {
+    async usersWithSubscriptions() {
+      return Object.keys(users);
+    },
+    async loadUser(userId) {
+      if (userId === failing) throw new Error('database down');
+      const u = users[userId];
+      return {
+        data: { settings: DEFAULT_SETTINGS, tasks: u.tasks, habits: [], routines: [], logs: [] },
+        sentKeys: new Set(
+          [...log].filter((k) => k.startsWith(`${userId}|`)).map((k) => k.split('|')[1]),
+        ),
+        subs: u.subs.filter((s) => !deleted.includes(s.id)),
+      };
+    },
+    async claim(userId, r: Reminder) {
+      const k = `${userId}|${r.key}`;
+      if (log.has(k)) return false;
+      log.add(k);
+      return true;
+    },
+    async deleteSubscription(id) {
+      deleted.push(id);
+    },
+  };
+  return { store, log, deleted };
+}
+
+function fakeSender(result: (s: PushSub) => 'ok' | 'gone' | 'error' = () => 'ok') {
+  const sent: Array<{ sub: string; payload: PushPayload }> = [];
+  const sender: PushSender = {
+    async send(s, payload) {
+      const r = result(s);
+      if (r === 'ok') sent.push({ sub: s.id, payload });
+      return r;
+    },
+  };
+  return { sender, sent };
+}
+
+test('a due reminder is claimed, then sent to every subscription', async () => {
+  const { store, log } = fakeStore({ A: { tasks: [dueTask], subs: [sub('s1'), sub('s2')] } });
+  const { sender, sent } = fakeSender();
+  expect(await runReminders(NOW, store, sender)).toEqual({ sent: 2, gone: 0, errors: 0 });
+  expect([...log]).toEqual([`A|task:t1:${D}:t`]);
+  expect(sent.map((s) => s.sub)).toEqual(['s1', 's2']);
+  expect(sent[0].payload).toMatchObject({ title: 'Dossier', tag: 't1', url: '/?task=t1' });
+  expect(sent[0].payload.body.length).toBeGreaterThan(0);
+});
+
+test('a reminder already claimed by another run is not sent again', async () => {
+  const { store } = fakeStore({ A: { tasks: [dueTask], subs: [sub('s1')] } });
+  const { sender, sent } = fakeSender();
+  // Two runs at the same time: both see no key yet, only the first claim succeeds.
+  await Promise.all([runReminders(NOW, store, sender), runReminders(NOW, store, sender)]);
+  await runReminders(NOW, store, sender);
+  expect(sent).toHaveLength(1);
+});
+
+test('a gone subscription is deleted', async () => {
+  const { store, deleted } = fakeStore({ A: { tasks: [dueTask], subs: [sub('old'), sub('new')] } });
+  const { sender, sent } = fakeSender((s) => (s.id === 'old' ? 'gone' : 'ok'));
+  expect(await runReminders(NOW, store, sender)).toEqual({ sent: 1, gone: 1, errors: 0 });
+  expect(deleted).toEqual(['old']);
+  expect(sent.map((s) => s.sub)).toEqual(['new']);
+});
+
+test("one user's error does not stop the others", async () => {
+  const { store } = fakeStore(
+    { A: { tasks: [dueTask], subs: [sub('a')] }, B: { tasks: [dueTask], subs: [sub('b')] } },
+    'A',
+  );
+  const { sender, sent } = fakeSender();
+  expect(await runReminders(NOW, store, sender)).toEqual({ sent: 1, gone: 0, errors: 1 });
+  expect(sent.map((s) => s.sub)).toEqual(['b']);
+});
+
+test('habits open their sheet, routines open Today', () => {
+  const base = {
+    key: 'k',
+    step: 'h',
+    nth: 0,
+    at: NOW,
+    title: 'Lire',
+    situation: 'habit',
+    deadline: null,
+    body: 'x',
+  } as const;
+  expect(payloadOf({ ...base, kind: 'habit', targetId: 'h1' }).url).toBe('/?habit=h1');
+  expect(payloadOf({ ...base, kind: 'routine', targetId: 'r1' }).url).toBe('/');
+});
+
+test('the cron secret must match exactly', () => {
+  expect(sameSecret('abc', 'abc')).toBe(true);
+  expect(sameSecret('abc', 'abd')).toBe(false);
+  expect(sameSecret('abc', 'ab')).toBe(false);
+  expect(sameSecret('', '')).toBe(false);
+  expect(sameSecret(null, 'abc')).toBe(false);
+});

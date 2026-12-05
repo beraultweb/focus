@@ -14,7 +14,7 @@ Installable web app (PWA) for iPhone, iPad, Mac and Windows. **Offline-first**, 
 | ------------- | ------------------------------------------------------------------ | ------- |
 | 1. Foundation | PWA, e-mail code sign-in, offline-first sync, tasks                | Done    |
 | 2. Daily core | Today screen, 3 priorities, deadlines, inbox, habits and streaks   | Done    |
-| 3. Reminders  | Web Push, escalating reminders, quiet hours, rule-based coach      | Planned |
+| 3. Reminders  | Web Push, escalating reminders, quiet hours, rule-based coach      | Done    |
 | 4. Focus      | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension | Planned |
 | 5. Review     | Evening review, plan tomorrow, stats, optional AI coach            | Planned |
 
@@ -34,11 +34,12 @@ flowchart LR
 - The UI never waits for the network: it reads and writes a local database, so the app opens instantly and works offline.
 - Every local change is queued in an **outbox**; the sync engine pushes it when the network is there, then pulls what changed on other devices. Supabase Realtime brings live updates.
 - Conflicts: **last write wins**, decided by a Postgres trigger on the time the change was made on the device. A stale offline edit can never overwrite a newer one.
+- Reminders: every minute, **pg_cron** calls a Supabase **Edge Function** that works out which reminders are due (deadline escalation, priorities, habits, quiet hours, in the user's time zone) and sends them by **Web Push** to the installed iPhone app. A log keyed per reminder makes each one go out at most once. The same rules, written once in TypeScript, also run in the app to show the next reminder and the coach's message.
 - Security: Postgres **Row Level Security**, one user per project, sign-ups closed after the owner signs in.
 
 ## Stack
 
-React 19 · TypeScript · Vite · vite-plugin-pwa (Workbox) · Dexie · Supabase (Postgres, Auth, Realtime) · Vitest + Testing Library · PGlite (migration tests without Docker) · GitHub Actions · Vercel
+React 19 · TypeScript · Vite · vite-plugin-pwa (Workbox) · Dexie · Supabase (Postgres, Auth, Realtime, Edge Functions on Deno, pg_cron) · Web Push (VAPID) · Vitest + Testing Library · PGlite (migration tests without Docker) · GitHub Actions · Vercel
 
 Design system: **Encre** ([design/encre](design/encre)), ported to typed React in [src/ui/encre](src/ui/encre).
 

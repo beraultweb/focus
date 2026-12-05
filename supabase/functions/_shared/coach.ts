@@ -30,6 +30,11 @@ export const CATALOG: Record<CoachSituation, readonly string[]> = {
     "L'échéance, c'est maintenant. Un dernier effort ?",
     "C'est maintenant. Fais ce que tu peux, et coche quand c'est fait.",
   ],
+  lastCall: [
+    "Dernier rappel de la soirée : c'est à rendre {deadline}. Après, je te laisse tranquille.",
+    "{deadline}, et je ne te relancerai plus ce soir. C'est le moment de t'y mettre.",
+    "Je me tais bientôt pour la nuit, et c'est à rendre {deadline}. Finis-la maintenant.",
+  ],
   after: [
     "L'échéance est passée, mais ce n'est pas trop tard. Finis-la, même imparfaite.",
     "Toujours pas cochée. Qu'est-ce qui bloque ? Commence par la plus petite étape.",
