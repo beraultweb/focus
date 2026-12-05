@@ -55,20 +55,31 @@ export function RecurrenceField({
           Certains jours
         </Chip>
       </div>
-      {current?.freq === 'weekly' ? (
-        <div className="app-chips app-weekdays">
-          {DAYS.map((d) => (
-            <Chip
-              key={d.n}
-              aria-label={d.name}
-              selected={days.includes(d.n)}
-              onClick={() => toggle(d.n)}
-            >
-              {d.short}
-            </Chip>
-          ))}
-        </div>
-      ) : null}
+      {current?.freq === 'weekly' ? <WeekdayChips days={days} onToggle={toggle} /> : null}
     </fieldset>
+  );
+}
+
+/** L M M J V S D, each a toggle named by its full day for screen readers. */
+export function WeekdayChips({
+  days,
+  onToggle,
+}: {
+  days: number[];
+  onToggle: (isoDay: number) => void;
+}) {
+  return (
+    <div className="app-chips app-weekdays">
+      {DAYS.map((d) => (
+        <Chip
+          key={d.n}
+          aria-label={d.name}
+          selected={days.includes(d.n)}
+          onClick={() => onToggle(d.n)}
+        >
+          {d.short}
+        </Chip>
+      ))}
+    </div>
   );
 }

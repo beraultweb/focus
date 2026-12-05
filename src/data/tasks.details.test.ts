@@ -99,3 +99,17 @@ test('moving a priority to a day that already has three drops its star', async (
   await updateTask(r.id, { date: addDays(day, 2) });
   expect(await db.tasks.get(r.id)).toMatchObject({ isPriority: true });
 });
+
+test('repeating tasks missed on past days are not listed as overdue', async () => {
+  const day = localDate();
+  const yesterday = addDays(day, -1);
+  const tpl = await createTask({ title: 'Méditer', date: day });
+  await updateTask(tpl.id, { recurrence: { freq: 'daily' }, date: null });
+  // The template was created today; make it older so yesterday had an occurrence.
+  await db.tasks.update(tpl.id, { createdAt: new Date(Date.now() - 3 * 86_400_000).toISOString() });
+  const { ensureOccurrences } = await import('./recurrence');
+  await ensureOccurrences(yesterday);
+  expect(await db.tasks.filter((t) => t.templateId === tpl.id).count()).toBe(1);
+  await createTask({ title: 'Devis', date: yesterday });
+  expect((await listOverdueTasks(day)).map((t) => t.title)).toEqual(['Devis']);
+});

@@ -150,12 +150,15 @@ export async function moveTask(id: string, date: string | null): Promise<void> {
 
 const byPosition = (a: Task, b: Task) => a.position - b.position;
 
-/** Open tasks of past days: they wait for a decision, never move on their own. */
+/**
+ * Open tasks of past days: they wait for a decision, never move on their own. A repeating
+ * task's missed days are left out: it comes back by itself, today's copy is the one to do.
+ */
 export async function listOverdueTasks(today: string): Promise<Task[]> {
   const rows = await db.tasks
     .where('date')
     .below(today)
-    .filter((t) => t.status === 'open' && !t.deletedAt)
+    .filter((t) => t.status === 'open' && !t.deletedAt && t.templateId === null)
     .toArray();
   return rows.sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : byPosition(a, b)));
 }
