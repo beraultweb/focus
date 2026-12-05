@@ -4,6 +4,9 @@ import { db } from '../data/db';
 import type { Task } from '../data/types';
 import { IconButton, TabBar, type TabItem } from '../ui/encre';
 import { AddTaskSheet } from './AddTaskSheet';
+import { AddHabitSheet, HabitSheet } from './HabitSheet';
+import { HabitsScreen } from './HabitsScreen';
+import { RoutineSheet } from './RoutineSheet';
 import { InboxScreen } from './InboxScreen';
 import { SyncBadge } from './SyncBadge';
 import { TaskSheet } from './TaskSheet';
@@ -27,18 +30,34 @@ export function Shell() {
   const live = useLiveQuery(() => (opened ? db.tasks.get(opened.id) : undefined), [opened?.id]);
   const openTask = opened ? (live ?? opened) : null;
   const onOpen = (t: Task) => setOpened(t);
-  const canAdd = tab === 'today' || tab === 'inbox';
+  const [addingHabit, setAddingHabit] = useState<{ routineId: string | null } | null>(null);
+  const [habitId, setHabitId] = useState<string | null>(null);
+  const [routineId, setRoutineId] = useState<string | null>(null);
+  const canAdd = tab === 'today' || tab === 'inbox' || tab === 'habits';
 
   return (
     <div className="en-screen app-shell">
       <div className="en-screen-head">
         <SyncBadge />
-        {canAdd ? (
+        {tab === 'habits' ? (
+          <IconButton
+            label="Ajouter une habitude"
+            icon="plus"
+            onClick={() => setAddingHabit({ routineId: null })}
+          />
+        ) : canAdd ? (
           <IconButton label="Ajouter une tâche" icon="plus" onClick={() => setAdding(true)} />
         ) : null}
       </div>
-      {tab === 'today' ? <TodayScreen onOpen={onOpen} /> : null}
+      {tab === 'today' ? <TodayScreen onOpen={onOpen} onOpenHabit={setHabitId} /> : null}
       {tab === 'inbox' ? <InboxScreen onOpen={onOpen} /> : null}
+      {tab === 'habits' ? (
+        <HabitsScreen
+          onAdd={(id) => setAddingHabit({ routineId: id })}
+          onOpenHabit={setHabitId}
+          onOpenRoutine={setRoutineId}
+        />
+      ) : null}
       {!canAdd ? <p className="app-empty">Arrive bientôt.</p> : null}
       <div className="app-tabbar">
         <TabBar items={TABS} active={tab} onChange={(id) => setTab(id as Tab)} />
@@ -48,6 +67,20 @@ export function Shell() {
           initial={tab === 'inbox' ? 'someday' : 'today'}
           onClose={() => setAdding(false)}
         />
+      ) : null}
+      {addingHabit ? (
+        <AddHabitSheet
+          routineId={addingHabit.routineId}
+          onCreated={(h) => {
+            setAddingHabit(null);
+            setHabitId(h.id);
+          }}
+          onClose={() => setAddingHabit(null)}
+        />
+      ) : null}
+      {habitId ? <HabitSheet key={habitId} id={habitId} onClose={() => setHabitId(null)} /> : null}
+      {routineId ? (
+        <RoutineSheet key={routineId} id={routineId} onClose={() => setRoutineId(null)} />
       ) : null}
       {openTask && !openTask.deletedAt ? (
         <TaskSheet key={openTask.id} task={openTask} onClose={() => setOpened(null)} />
