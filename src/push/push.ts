@@ -15,6 +15,10 @@ async function subscription(): Promise<PushSubscription | null> {
   return reg.pushManager.getSubscription();
 }
 
+/** The server has no reminders yet: no public key in the build, or the phase 3 tables missing. */
+class NotSetUp extends Error {}
+const MISSING_TABLE = ['PGRST205', '42P01'];
+
 async function save(sub: PushSubscription): Promise<void> {
   const json = sub.toJSON();
   const { error } = await supabase.from('push_subscriptions').upsert(
@@ -26,6 +30,7 @@ async function save(sub: PushSubscription): Promise<void> {
     },
     { onConflict: 'user_id,endpoint' },
   );
+  if (error && MISSING_TABLE.includes(error.code)) throw new NotSetUp();
   if (error) throw error;
 }
 
@@ -37,10 +42,12 @@ export async function pushState(): Promise<PushState> {
 }
 
 /** Asks iOS for permission (call it from a tap), subscribes and saves the subscription online. */
-export async function enablePush(): Promise<'on' | 'denied' | 'error'> {
+export type EnableResult = 'on' | 'denied' | 'unconfigured' | 'error';
+
+export async function enablePush(): Promise<EnableResult> {
   try {
     const key = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined;
-    if (!key) return 'error';
+    if (!key) return 'unconfigured';
     const permission = await Notification.requestPermission();
     if (permission === 'denied') return 'denied';
     if (permission !== 'granted') return 'error';
@@ -53,7 +60,8 @@ export async function enablePush(): Promise<'on' | 'denied' | 'error'> {
       }));
     await save(sub);
     return 'on';
-  } catch {
+  } catch (e) {
+    if (e instanceof NotSetUp) return 'unconfigured';
     return 'error';
   }
 }

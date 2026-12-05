@@ -4,6 +4,7 @@ import { db } from '../data/db';
 import { createTask } from '../data/tasks';
 import { localDate } from '../lib/dates';
 import { fakeDevice } from '../push/fakeDevice';
+import { PushCard } from './PushCard';
 import { Shell } from './Shell';
 import { SettingsSheet } from './SettingsSheet';
 
@@ -16,6 +17,8 @@ vi.mock('../auth/supabase', () => ({
   },
 }));
 
+const NOT_SET_UP =
+  "Les rappels ne sont pas encore branchés sur le serveur : suis l'étape 9 du guide de déploiement.";
 const OUTSIDE = "Les rappels arrivent sur l'iPhone, dans l'app installée.";
 
 beforeEach(async () => {
@@ -93,4 +96,13 @@ test('"Plus tard" hides the card for good', async () => {
   render(<Shell />);
   await screen.findByRole('heading', { level: 1 });
   expect(screen.queryByText('Active les rappels pour que je puisse te relancer.')).toBeNull();
+});
+
+test('reminders not set up on the server say so, instead of blaming the connection', async () => {
+  vi.stubEnv('VITE_VAPID_PUBLIC_KEY', '');
+  const device = fakeDevice({ iphone: true, standalone: true });
+  render(<PushCard />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Activer les rappels' }));
+  expect(await screen.findByText(NOT_SET_UP)).toBeInTheDocument();
+  expect(device.requestPermission).not.toHaveBeenCalled();
 });

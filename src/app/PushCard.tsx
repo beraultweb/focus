@@ -1,9 +1,23 @@
 import { useCallback, useEffect, useState } from 'react';
 import { canEnablePush } from '../push/device';
-import { enablePush, pushState, sendTestPush, type PushState } from '../push/push';
+import {
+  enablePush,
+  pushState,
+  sendTestPush,
+  type EnableResult,
+  type PushState,
+} from '../push/push';
 import { Button, CoachMessage } from '../ui/encre';
 
 const HIDDEN = 'focus.pushCardHidden';
+
+/** What to say when enabling did not work; null when there is nothing to say. */
+function failureText(result: EnableResult | null): string | null {
+  if (result === 'unconfigured')
+    return "Les rappels ne sont pas encore branchés sur le serveur : suis l'étape 9 du guide de déploiement.";
+  if (result === 'error') return "L'activation a échoué. Vérifie ta connexion et réessaie.";
+  return null;
+}
 
 /** The device's push state, null while it is read. */
 export function usePushState(): [PushState | null, () => void] {
@@ -23,7 +37,7 @@ export function usePushState(): [PushState | null, () => void] {
 export function PushCard() {
   const [hidden, setHidden] = useState(() => localStorage.getItem(HIDDEN) === '1');
   const [state, refresh] = usePushState();
-  const [failed, setFailed] = useState(false);
+  const [result, setResult] = useState<EnableResult | null>(null);
   if (hidden || !canEnablePush() || state !== 'off') return null;
   return (
     <CoachMessage
@@ -32,7 +46,7 @@ export function PushCard() {
         {
           label: 'Activer les rappels',
           onClick: async () => {
-            setFailed((await enablePush()) === 'error');
+            setResult(await enablePush());
             refresh();
           },
         },
@@ -45,9 +59,7 @@ export function PushCard() {
         },
       ]}
     >
-      {failed
-        ? "L'activation a échoué. Vérifie ta connexion et réessaie."
-        : 'Active les rappels pour que je puisse te relancer.'}
+      {failureText(result) ?? 'Active les rappels pour que je puisse te relancer.'}
     </CoachMessage>
   );
 }
@@ -61,7 +73,7 @@ const STATE_TEXT: Record<Exclude<PushState, 'unsupported'>, string> = {
 /** The « Notifications » row of Réglages > Rappels. */
 export function PushSetting() {
   const [state, refresh] = usePushState();
-  const [failed, setFailed] = useState(false);
+  const [result, setResult] = useState<EnableResult | null>(null);
   const [test, setTest] = useState<'ok' | 'fail' | null>(null);
   if (state === null) return null;
   if (state === 'unsupported') {
@@ -77,7 +89,7 @@ export function PushSetting() {
         <Button
           variant="secondary"
           onClick={async () => {
-            setFailed((await enablePush()) === 'error');
+            setResult(await enablePush());
             refresh();
           }}
         >
@@ -92,9 +104,9 @@ export function PushSetting() {
           Envoyer une notification de test
         </Button>
       ) : null}
-      {failed ? (
+      {failureText(result) ? (
         <p className="app-error" role="alert">
-          L'activation a échoué. Vérifie ta connexion et réessaie.
+          {failureText(result)}
         </p>
       ) : null}
       {test ? (

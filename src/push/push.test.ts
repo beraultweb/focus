@@ -109,3 +109,9 @@ test('signing out forgets this iPhone: no more reminders for that account', asyn
   expect(device.unsubscribe).toHaveBeenCalled();
   expect(await pushState()).toBe('off');
 });
+
+test('a server without the reminders tables counts as not set up', async () => {
+  fakeDevice({ iphone: true, standalone: true });
+  upsert.mockResolvedValueOnce({ error: { code: 'PGRST205' }, row: null, options: null } as never);
+  expect(await enablePush()).toBe('unconfigured');
+});
