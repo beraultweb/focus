@@ -10,6 +10,7 @@ const DEADLINE_SITUATIONS: CoachSituation[] = [
   'step2',
   'step2b',
   'step3',
+  'lastCall',
   'step4',
   'after',
   'later',

@@ -343,3 +343,17 @@ test('pull goes past a full page of rows changed in the same instant', async () 
   expect((await pullChanges(backend)).applied).toBe(PAGE_SIZE + 200);
   expect(await db.tasks.count()).toBe(PAGE_SIZE + 200);
 });
+
+test('startSync tells when a pull worked, never before', async () => {
+  const { backend } = fakeBackend();
+  backend.fetchSince = vi.fn(async () => {
+    throw new Error('network down');
+  });
+  const onPulled = vi.fn();
+  const stop = startSync(backend, () => USER, { onPulled, intervalMs: 20 });
+  await new Promise((r) => setTimeout(r, 50));
+  expect(onPulled).not.toHaveBeenCalled();
+  backend.fetchSince = vi.fn(async () => []);
+  await vi.waitFor(() => expect(onPulled).toHaveBeenCalled(), { timeout: 1000 });
+  stop();
+});

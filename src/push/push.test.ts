@@ -1,13 +1,23 @@
 import { canEnablePush, isIphone, isStandalone } from './device';
 import { fakeDevice } from './fakeDevice';
+import { appReload, signOut } from '../auth/signOut';
 import { enablePush, pushState, sendTestPush } from './push';
 import { notificationFromPush, openFromNotification } from './swHandlers';
 
-const upsert = vi.hoisted(() => vi.fn(async (row: unknown, options: unknown) => ({ error: null, row, options })));
+const upsert = vi.hoisted(() =>
+  vi.fn(async (row: unknown, options: unknown) => ({ error: null, row, options })),
+);
+const removed = vi.hoisted(() =>
+  vi.fn(async (...filter: [string, string]) => ({ error: null, filter })),
+);
 const invoke = vi.hoisted(() => vi.fn(async () => ({ data: { sent: 1 }, error: null })));
 vi.mock('../auth/supabase', () => ({
   isConfigured: true,
-  supabase: { from: () => ({ upsert }), functions: { invoke } },
+  supabase: {
+    from: () => ({ upsert, delete: () => ({ eq: removed }) }),
+    functions: { invoke },
+    auth: { signOut: async () => ({ error: null }) },
+  },
 }));
 
 beforeEach(() => {
@@ -84,4 +94,18 @@ test('a push message becomes a notification that opens the task', async () => {
   const empty = { matchAll: vi.fn(async () => []), openWindow: vi.fn() } as unknown as Clients;
   await openFromNotification(empty, '/?task=t1');
   expect(empty.openWindow).toHaveBeenCalledWith('/?task=t1');
+});
+
+test('signing out forgets this iPhone: no more reminders for that account', async () => {
+  const device = fakeDevice({
+    iphone: true,
+    standalone: true,
+    permission: 'granted',
+    subscribed: true,
+  });
+  vi.spyOn(appReload, 'run').mockImplementation(() => {});
+  expect(await signOut()).toBe('ok');
+  expect(removed).toHaveBeenCalledWith('endpoint', 'https://web.push.apple.com/abc');
+  expect(device.unsubscribe).toHaveBeenCalled();
+  expect(await pushState()).toBe('off');
 });

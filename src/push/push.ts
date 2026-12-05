@@ -73,3 +73,19 @@ export async function sendTestPush(): Promise<boolean> {
   const { data, error } = await supabase.functions.invoke('push-test');
   return !error && Number((data as { sent?: number } | null)?.sent) > 0;
 }
+
+/**
+ * On sign-out: this iPhone stops receiving the account's reminders. Best effort (offline, the
+ * server drops the subscription later when Apple reports it gone).
+ */
+export async function forgetPushSubscription(): Promise<void> {
+  try {
+    if (!('serviceWorker' in navigator)) return;
+    const sub = await subscription();
+    if (!sub) return;
+    await supabase.from('push_subscriptions').delete().eq('endpoint', sub.endpoint);
+    await sub.unsubscribe();
+  } catch {
+    // Sign-out goes on.
+  }
+}
