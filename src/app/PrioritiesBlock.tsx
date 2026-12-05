@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { toggleTask } from '../data/tasks';
 import type { Task } from '../data/types';
 import { deadlineLevel, formatDeadline } from '../lib/deadline';
+import { useNow } from '../lib/useToday';
 import { PriorityCard } from '../ui/encre';
 import { PickPrioritySheet } from './PickPrioritySheet';
 import { Section } from './Section';
@@ -19,7 +20,8 @@ export function PrioritiesBlock({
   onOpen: (t: Task) => void;
 }) {
   const [picking, setPicking] = useState(false);
-  const now = new Date();
+  // Refreshed every minute and on return to the app, so the colour follows the clock.
+  const now = useNow();
   return (
     <Section label="Priorités" tone="accent">
       <div className="app-prios">
