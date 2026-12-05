@@ -50,7 +50,7 @@ export function Shell() {
         />
       ) : null}
       {openTask && !openTask.deletedAt ? (
-        <TaskSheet task={openTask} onClose={() => setOpened(null)} />
+        <TaskSheet key={openTask.id} task={openTask} onClose={() => setOpened(null)} />
       ) : null}
     </div>
   );
