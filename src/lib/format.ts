@@ -27,3 +27,9 @@ export function formatDuration(min: number): string {
   const m = min % 60;
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
+
+/** '14:00' → '14 h', '09:30' → '9 h 30' */
+export function formatHour(hhmm: string): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
