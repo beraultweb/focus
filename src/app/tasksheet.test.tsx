@@ -133,6 +133,32 @@ test('an open sheet holds the page behind it still', async () => {
   render(<Shell />);
   const sheet = await openAdd();
   expect(document.documentElement.style.overflow).toBe('hidden');
+  // iOS ignores overflow: hidden in the installed app; pinning the body is what holds it.
+  expect(document.body.style.position).toBe('fixed');
   await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
   await vi.waitFor(() => expect(document.documentElement.style.overflow).toBe(''));
+  expect(document.body.style.position).toBe('');
+});
+
+test('with the keyboard open, the sheet fits the part of the screen above it', async () => {
+  const listeners: Record<string, () => void> = {};
+  const vv = {
+    height: 812,
+    offsetTop: 0,
+    addEventListener: (type: string, f: () => void) => (listeners[type] = f),
+    removeEventListener: vi.fn(),
+  };
+  Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+  render(<Shell />);
+  const sheet = await openAdd();
+  const root = document.documentElement.style;
+  expect(root.getPropertyValue('--vv-height')).toBe('812px');
+  vv.height = 480;
+  vv.offsetTop = 120;
+  listeners.resize();
+  expect(root.getPropertyValue('--vv-height')).toBe('480px');
+  expect(root.getPropertyValue('--vv-top')).toBe('120px');
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
+  await vi.waitFor(() => expect(root.getPropertyValue('--vv-height')).toBe(''));
+  Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true });
 });
