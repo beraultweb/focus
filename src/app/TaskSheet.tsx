@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ensureOccurrences } from '../data/recurrence';
 import { deleteTask, setPriority, updateTask } from '../data/tasks';
 import type { Task } from '../data/types';
-import { localDate } from '../lib/dates';
+import { fromLocalInput, localDate, toLocalInput } from '../lib/dates';
 import { nextReminder } from '../../supabase/functions/_shared/reminders.ts';
 import { useSettings } from '../data/settings';
 import { formatDuration, formatNextReminder } from '../lib/format';
@@ -14,14 +14,6 @@ import { Sheet } from './Sheet';
 import { TONIGHT, WHEN_CHIPS, planFor, whenOf } from './when';
 
 const DURATIONS = [15, 30, 60, 90];
-
-/** ISO instant → value of an <input type="datetime-local"> in local time. */
-function toLocalInput(iso: string): string {
-  const d = new Date(iso);
-  const hh = String(d.getHours()).padStart(2, '0');
-  const mm = String(d.getMinutes()).padStart(2, '0');
-  return `${localDate(d)}T${hh}:${mm}`;
-}
 
 /** Everything about one task. Each change is saved at once: there is no Save button. */
 export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -124,11 +116,7 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
               type="datetime-local"
               className="app-input"
               value={task.deadlineAt ? toLocalInput(task.deadlineAt) : ''}
-              onChange={(e) =>
-                save({
-                  deadlineAt: e.target.value ? new Date(e.target.value).toISOString() : null,
-                })
-              }
+              onChange={(e) => save({ deadlineAt: fromLocalInput(e.target.value) })}
             />
           </label>
           <label className="app-check">

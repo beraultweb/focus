@@ -33,6 +33,21 @@ test('"Ce soir" plans the task tonight at 19 h', async () => {
   expect(within(list).getByText('Lire')).toBeInTheDocument();
 });
 
+test('a deadline can be given when the task is created', async () => {
+  render(<Shell />);
+  const sheet = await openAdd();
+  const field = within(sheet).getByLabelText('Échéance');
+  fireEvent.change(field, { target: { value: `${today()}T18:00` } });
+  await userEvent.type(
+    within(sheet).getByRole('textbox', { name: 'Nouvelle tâche' }),
+    'Rapport{Enter}',
+  );
+  await vi.waitFor(async () => expect(await byTitle('Rapport')).toBeTruthy());
+  expect((await byTitle('Rapport'))?.deadlineAt).toBe(new Date(`${today()}T18:00`).toISOString());
+  // The next task starts without it.
+  expect(field).toHaveValue('');
+});
+
 test('the star in quick add makes a priority, a fourth is refused', async () => {
   render(<Shell />);
   let sheet = await openAdd();
@@ -112,4 +127,12 @@ test('Escape closes the sheet and focus returns to the task', async () => {
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Lire' })).toHaveFocus();
+});
+
+test('an open sheet holds the page behind it still', async () => {
+  render(<Shell />);
+  const sheet = await openAdd();
+  expect(document.documentElement.style.overflow).toBe('hidden');
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
+  await vi.waitFor(() => expect(document.documentElement.style.overflow).toBe(''));
 });

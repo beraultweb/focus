@@ -42,6 +42,7 @@ export async function createTask(input: {
   date: string | null;
   time?: string | null;
   isPriority?: boolean;
+  deadlineAt?: string | null;
 }): Promise<Task> {
   const ts = now();
   const wantsStar = Boolean(input.isPriority && input.date);
@@ -53,7 +54,7 @@ export async function createTask(input: {
     note: null,
     date: input.date,
     time: input.time ?? null,
-    deadlineAt: null,
+    deadlineAt: input.deadlineAt ?? null,
     needsPrep: false,
     isPriority,
     estimateMin: null,

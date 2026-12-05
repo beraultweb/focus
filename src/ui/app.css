@@ -169,9 +169,41 @@ body,
   outline-offset: 2px;
 }
 .app-sheet {
-  max-height: 90dvh;
+  /* Never under the status bar: the sheet stops below the safe area at the top. */
+  box-sizing: border-box;
+  max-height: calc(100vh - env(safe-area-inset-top) - var(--space-4));
+  max-height: calc(100dvh - env(safe-area-inset-top) - var(--space-4));
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  padding-top: 0;
+}
+/* The title and the close button stay in view while the sheet scrolls. */
+.app-sheet-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface-100);
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-1);
+}
+.app-sheet-backdrop {
+  overscroll-behavior: contain;
+}
+/* iOS draws date and time fields its own way (centred text, no box, wider than the screen). */
+.app-input[type='date'],
+.app-input[type='time'],
+.app-input[type='datetime-local'] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  text-align: left;
+}
+.app-input::-webkit-date-and-time-value {
+  text-align: left;
+  min-height: 22px;
 }
 .app-sheet:focus {
   outline: none;

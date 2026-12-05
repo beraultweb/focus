@@ -20,6 +20,16 @@ export function Sheet({
   const ref = useRef<HTMLDivElement>(null);
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
+  // The page behind stays still: on iPhone it would otherwise scroll and pan under the sheet.
+  useEffect(() => {
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = 'hidden';
+    return () => {
+      root.style.overflow = before;
+    };
+  }, []);
+
   useEffect(() => {
     const node = ref.current!;
     if (!node.contains(document.activeElement)) node.focus();
