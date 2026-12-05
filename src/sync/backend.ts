@@ -1,14 +1,17 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { TaskRow } from './mapping';
+import type { SyncedTable } from '../data/types';
+import { TABLE_ORDER, type Row } from './tables';
+
+export type { Row };
 
 /** What the sync engine needs from the server. Supabase in the app, an in-memory fake in tests. */
 export interface SyncBackend {
   /** Upserts rows. Throws PermanentSyncError when the server refuses the data, Error otherwise. */
-  upsertTasks(rows: TaskRow[]): Promise<void>;
+  upsert(table: SyncedTable, rows: Row[]): Promise<void>;
   /** Rows with updated_at >= since (all rows when null), oldest first, at most PAGE_SIZE. */
-  fetchTasksSince(since: string | null): Promise<TaskRow[]>;
+  fetchSince(table: SyncedTable, since: string | null): Promise<Row[]>;
   /** Calls onRow for every insert/update made on another device. Returns an unsubscribe. */
-  subscribeTasks(userId: string, onRow: (row: TaskRow) => void): () => void;
+  subscribe(userId: string, onRow: (table: SyncedTable, row: Row) => void): () => void;
 }
 
 export const PAGE_SIZE = 1000;
@@ -27,36 +30,37 @@ export function isPermanentCode(code: string | undefined): boolean {
 
 export function supabaseBackend(client: SupabaseClient): SyncBackend {
   return {
-    async upsertTasks(rows) {
-      const { error } = await client.from('tasks').upsert(rows, { onConflict: 'id' });
+    async upsert(table, rows) {
+      const { error } = await client.from(table).upsert(rows, { onConflict: 'id' });
       if (error) {
         throw isPermanentCode(error.code)
           ? new PermanentSyncError(error.message)
           : new Error(error.message);
       }
     },
-    async fetchTasksSince(since) {
+    async fetchSince(table, since) {
       let q = client
-        .from('tasks')
+        .from(table)
         .select('*')
         .order('updated_at', { ascending: true })
         .limit(PAGE_SIZE);
       if (since) q = q.gte('updated_at', since);
       const { data, error } = await q;
       if (error) throw new Error(error.message);
-      return (data ?? []) as TaskRow[];
+      return (data ?? []) as Row[];
     },
-    subscribeTasks(userId, onRow) {
-      const channel = client
-        .channel(`tasks:${userId}`)
-        .on(
+    subscribe(userId, onRow) {
+      let channel = client.channel(`sync:${userId}`);
+      for (const table of TABLE_ORDER) {
+        channel = channel.on(
           'postgres_changes',
-          { event: '*', schema: 'public', table: 'tasks', filter: `user_id=eq.${userId}` },
+          { event: '*', schema: 'public', table, filter: `user_id=eq.${userId}` },
           (payload) => {
-            if (payload.new && 'id' in payload.new) onRow(payload.new as TaskRow);
+            if (payload.new && 'id' in payload.new) onRow(table, payload.new as Row);
           },
-        )
-        .subscribe();
+        );
+      }
+      channel.subscribe();
       return () => {
         void client.removeChannel(channel);
       };

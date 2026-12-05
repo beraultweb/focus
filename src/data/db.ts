@@ -1,8 +1,11 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { MetaEntry, OutboxEntry, Task } from './types';
+import type { Habit, HabitLog, MetaEntry, OutboxEntry, Routine, Task } from './types';
 
 export class FocusDB extends Dexie {
   tasks!: EntityTable<Task, 'id'>;
+  routines!: EntityTable<Routine, 'id'>;
+  habits!: EntityTable<Habit, 'id'>;
+  habitLogs!: EntityTable<HabitLog, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'seq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -13,6 +16,17 @@ export class FocusDB extends Dexie {
       outbox: '++seq, rowId',
       meta: 'key',
     });
+    this.version(2)
+      .stores({
+        routines: 'id, position',
+        habits: 'id, routineId, position',
+        habitLogs: 'id, habitId, date, [habitId+date]',
+      })
+      .upgrade(async (tx) => {
+        // The pull cursor became one per table.
+        const old = await tx.table<MetaEntry, string>('meta').get('lastPulledAt');
+        if (old) await tx.table('meta').put({ key: 'lastPulledAt:tasks', value: old.value });
+      });
   }
 }
 
