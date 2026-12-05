@@ -11,6 +11,8 @@ export interface PriorityCardProps {
   onToggle?: () => void;
   empty?: boolean;
   onPick?: () => void;
+  /** App addition: makes the title area a button that opens the task. */
+  onOpen?: () => void;
   className?: string;
 }
 
@@ -23,6 +25,7 @@ export function PriorityCard({
   onToggle,
   empty,
   onPick,
+  onOpen,
   className,
 }: PriorityCardProps) {
   if (empty) {
@@ -42,12 +45,26 @@ export function PriorityCard({
       <span className="en-prio-num" aria-label={`Priorité ${rank}`}>
         {rank}
       </span>
-      <div className="en-prio-body">
-        <p className="en-prio-title">{title}</p>
-        {deadline ? (
-          <DeadlineTag level={done ? 'calm' : deadlineLevel || 'calm'}>{deadline}</DeadlineTag>
-        ) : null}
-      </div>
+      {onOpen ? (
+        <button
+          type="button"
+          className="en-prio-body en-task-open"
+          onClick={onOpen}
+          aria-label={title}
+        >
+          <span className="en-prio-title">{title}</span>
+          {deadline ? (
+            <DeadlineTag level={done ? 'calm' : deadlineLevel || 'calm'}>{deadline}</DeadlineTag>
+          ) : null}
+        </button>
+      ) : (
+        <div className="en-prio-body">
+          <p className="en-prio-title">{title}</p>
+          {deadline ? (
+            <DeadlineTag level={done ? 'calm' : deadlineLevel || 'calm'}>{deadline}</DeadlineTag>
+          ) : null}
+        </div>
+      )}
       <Check done={done} title={title} onToggle={onToggle} />
     </div>
   );

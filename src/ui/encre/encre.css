@@ -505,6 +505,7 @@ body {
   min-width: 0;
 }
 .en-habit-title {
+  display: block;
   margin: 0;
   font-size: 17px;
   line-height: 24px;
