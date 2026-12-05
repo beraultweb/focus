@@ -1,12 +1,29 @@
+import { useEffect } from 'react';
+import { ensureOccurrences } from '../data/recurrence';
 import { useDayTasks } from '../data/tasks';
 import type { Task } from '../data/types';
 import { formatDayParts } from '../lib/format';
+import { dayProgress, groupByTimeOfDay } from '../lib/progress';
 import { useToday } from '../lib/useToday';
+import { CoachMessage, DayProgress } from '../ui/encre';
+import { OverdueBlock } from './OverdueBlock';
+import { PrioritiesBlock } from './PrioritiesBlock';
+import { PRIORITY_LIMIT_TEXT, usePriorityNotice } from './priorityNotice';
+import { Section } from './Section';
 import { TaskList } from './TaskList';
+import { UpcomingBlock } from './UpcomingBlock';
 
 export function TodayScreen({ onOpen }: { onOpen: (t: Task) => void }) {
   const today = useToday();
-  const tasks = useDayTasks(today);
+  useEffect(() => {
+    void ensureOccurrences(today);
+  }, [today]);
+  const all = useDayTasks(today);
+  const tasks = (all ?? []).filter((t) => t.status !== 'dropped');
+  const priorities = tasks.filter((t) => t.isPriority);
+  const others = tasks.filter((t) => !t.isPriority);
+  const progress = dayProgress(tasks, []);
+  const refused = usePriorityNotice();
   const { weekday, dayMonth } = formatDayParts(today);
   return (
     <>
@@ -14,10 +31,23 @@ export function TodayScreen({ onOpen }: { onOpen: (t: Task) => void }) {
         <h1>{weekday}</h1>
         <p>{dayMonth}</p>
       </div>
-      {tasks && tasks.length === 0 ? (
+      {progress.total ? <DayProgress done={progress.done} total={progress.total} /> : null}
+      <OverdueBlock today={today} onOpen={onOpen} />
+      <PrioritiesBlock today={today} priorities={priorities} onOpen={onOpen} />
+      {refused ? (
+        <CoachMessage tone="insist" from="Coach">
+          {PRIORITY_LIMIT_TEXT}
+        </CoachMessage>
+      ) : null}
+      {all && tasks.length === 0 ? (
         <p className="app-empty">Rien de prévu. Ajoute ta première tâche.</p>
       ) : null}
-      <TaskList label="Tâches du jour" tasks={tasks ?? []} onOpen={onOpen} />
+      {groupByTimeOfDay(others).map((g) => (
+        <Section key={g.label} label={g.label} count={g.tasks.length}>
+          <TaskList label={g.label} tasks={g.tasks} onOpen={onOpen} today={today} />
+        </Section>
+      ))}
+      <UpcomingBlock today={today} onOpen={onOpen} />
     </>
   );
 }
