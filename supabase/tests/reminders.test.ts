@@ -98,4 +98,21 @@ describe('reminders schema', () => {
     await asUser(db, A);
     expect((await db.query('select key from public.reminder_log')).rows).toHaveLength(1);
   });
+
+  test('the reminder function (service_role) reads what it needs and writes the log', async () => {
+    const db = await freshDb();
+    await subscribe(db, A, 'https://push.example/a');
+    await db.exec('set role service_role');
+    for (const table of ['tasks', 'habits', 'routines', 'habit_logs', 'settings']) {
+      expect((await db.query(`select * from public.${table}`)).rows, table).toEqual([]);
+    }
+    expect((await db.query('select * from public.push_subscriptions')).rows).toHaveLength(1);
+    await db.query(
+      `insert into public.reminder_log (user_id, key, step) values ($1, 'task:x:2026-12-06:s1', 's1')`,
+      [A],
+    );
+    expect((await db.query('select key from public.reminder_log')).rows).toHaveLength(1);
+    await db.query('delete from public.push_subscriptions');
+    expect((await db.query('select * from public.push_subscriptions')).rows).toHaveLength(0);
+  });
 });
