@@ -1,7 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { addDays, localDate } from '../lib/dates';
 import { newId } from '../lib/id';
-import { db, localWrites } from './db';
+import { db } from './db';
 import type { Task } from './types';
+import { patchRow, saveRow } from './write';
 
 /** Same limit as the check constraint on public.tasks.title. */
 export const TITLE_MAX = 500;
@@ -15,37 +17,45 @@ function nextPosition(): number {
   return lastPosition;
 }
 
-/** Writes a task locally and queues it for sync, in one transaction. */
-async function save(task: Task): Promise<void> {
-  await db.transaction('rw', db.tasks, db.outbox, async () => {
-    await db.tasks.put(task);
-    await db.outbox.add({ table: 'tasks', rowId: task.id, queuedAt: task.clientUpdatedAt });
-  });
-  localWrites.dispatchEvent(new Event('write'));
+const save = (task: Task) => saveRow('tasks', task);
+const update = (id: string, change: (t: Task) => Partial<Task>) =>
+  patchRow<Task>('tasks', id, change);
+
+/** At most this many priorities per day (spec §2). */
+export const PRIORITY_MAX = 3;
+
+/** Priorities of a day that hold a slot: open or done, not dropped, not deleted. */
+async function prioritiesOn(date: string, exceptId?: string): Promise<number> {
+  return db.tasks
+    .where('date')
+    .equals(date)
+    .filter((t) => t.isPriority && !t.deletedAt && t.status !== 'dropped' && t.id !== exceptId)
+    .count();
 }
 
-async function update(id: string, change: (t: Task) => Partial<Task>): Promise<void> {
-  const t = await db.tasks.get(id);
-  if (!t) return;
-  await save({ ...t, ...change(t), clientUpdatedAt: now() });
-}
-
+/**
+ * Creates a task. A star asked for on a day that already has three priorities is not given:
+ * callers compare task.isPriority with what they asked to tell the user.
+ */
 export async function createTask(input: {
   title: string;
   date: string | null;
+  time?: string | null;
   isPriority?: boolean;
 }): Promise<Task> {
   const ts = now();
+  const wantsStar = Boolean(input.isPriority && input.date);
+  const isPriority = wantsStar && (await prioritiesOn(input.date!)) < PRIORITY_MAX;
   const task: Task = {
     id: newId(),
     userId: null,
     title: input.title.trim().slice(0, TITLE_MAX),
     note: null,
     date: input.date,
-    time: null,
+    time: input.time ?? null,
     deadlineAt: null,
     needsPrep: false,
-    isPriority: input.isPriority ?? false,
+    isPriority,
     estimateMin: null,
     status: 'open',
     doneAt: null,
@@ -71,7 +81,100 @@ export function deleteTask(id: string): Promise<void> {
   return update(id, () => ({ deletedAt: now() }));
 }
 
+export type TaskPatch = Partial<
+  Pick<
+    Task,
+    'title' | 'note' | 'date' | 'time' | 'deadlineAt' | 'needsPrep' | 'estimateMin' | 'recurrence'
+  >
+>;
+
+/**
+ * Edits a task. A deadline on a task without a day plans it for the deadline's day (spec §5.3);
+ * removing the deadline also removes « à préparer la veille ».
+ */
+export async function updateTask(id: string, patch: TaskPatch): Promise<void> {
+  const before = await db.tasks.get(id);
+  if (!before) return;
+  let target = patch.date !== undefined ? patch.date : before.date;
+  if (patch.deadlineAt && target === null) target = localDate(new Date(patch.deadlineAt));
+  const dropStar = await losesStar(before, target);
+  return update(id, (t) => {
+    const next: Partial<Task> = { ...patch };
+    if (patch.title !== undefined) next.title = patch.title.trim().slice(0, TITLE_MAX) || t.title;
+    if (target !== t.date) next.date = target;
+    if (patch.deadlineAt === null) next.needsPrep = false;
+    if (dropStar) next.isPriority = false;
+    return next;
+  });
+}
+
+/**
+ * A priority keeps its star only on a day: one moved to the inbox, made repeating, or moved to
+ * a day that already has three priorities loses it (the server would refuse a fourth).
+ */
+async function losesStar(t: Task, date: string | null): Promise<boolean> {
+  if (!t.isPriority || date === t.date) return false;
+  return date === null || (await prioritiesOn(date, t.id)) >= PRIORITY_MAX;
+}
+
+/**
+ * Stars or unstars a task. A star on a day that already has three priorities is refused.
+ * A task without a day is planned for today when it becomes a priority.
+ */
+export async function setPriority(id: string, on: boolean): Promise<'ok' | 'limit'> {
+  const t = await db.tasks.get(id);
+  if (!t) return 'ok';
+  if (!on) {
+    if (t.isPriority) await update(id, () => ({ isPriority: false }));
+    return 'ok';
+  }
+  if (t.isPriority) return 'ok';
+  const date = t.date ?? localDate();
+  if ((await prioritiesOn(date, id)) >= PRIORITY_MAX) return 'limit';
+  await update(id, () => ({ isPriority: true, date }));
+  return 'ok';
+}
+
+/** « Abandonner » : the task stays in history but leaves the day and its percentage. */
+export function dropTask(id: string): Promise<void> {
+  return update(id, () => ({ status: 'dropped' }));
+}
+
+/** Plans a task on another day (null = inbox). */
+export async function moveTask(id: string, date: string | null): Promise<void> {
+  const before = await db.tasks.get(id);
+  if (!before) return;
+  const dropStar = await losesStar(before, date);
+  return update(id, () => (dropStar ? { date, isPriority: false } : { date }));
+}
+
 const byPosition = (a: Task, b: Task) => a.position - b.position;
+
+/**
+ * Open tasks of past days: they wait for a decision, never move on their own. A repeating
+ * task's missed days are left out: it comes back by itself, today's copy is the one to do.
+ */
+export async function listOverdueTasks(today: string): Promise<Task[]> {
+  const rows = await db.tasks
+    .where('date')
+    .below(today)
+    .filter((t) => t.status === 'open' && !t.deletedAt && t.templateId === null)
+    .toArray();
+  return rows.sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : byPosition(a, b)));
+}
+
+/** Open tasks with a deadline in the next 7 days that are not planned today (« À venir »). */
+export async function listUpcomingTasks(today: string): Promise<Task[]> {
+  const last = addDays(today, 7);
+  const rows = await db.tasks
+    .filter((t) => {
+      if (t.status !== 'open' || t.deletedAt || !t.deadlineAt || t.date === today) return false;
+      const day = localDate(new Date(t.deadlineAt));
+      return day >= today && day <= last;
+    })
+    .toArray();
+  return rows.sort((a, b) => Date.parse(a.deadlineAt!) - Date.parse(b.deadlineAt!));
+}
 
 export async function listDayTasks(date: string): Promise<Task[]> {
   const rows = await db.tasks.where('date').equals(date).toArray();
@@ -79,8 +182,22 @@ export async function listDayTasks(date: string): Promise<Task[]> {
 }
 
 export async function listInboxTasks(): Promise<Task[]> {
-  const rows = await db.tasks.filter((t) => t.date === null && !t.deletedAt).toArray();
+  const rows = await db.tasks
+    .filter((t) => t.date === null && !t.deletedAt && t.recurrence === null)
+    .toArray();
   return rows.sort(byPosition);
+}
+
+/** Repeating tasks (the templates their daily occurrences are made from). */
+export async function listTemplates(): Promise<Task[]> {
+  const rows = await db.tasks
+    .filter((t) => t.date === null && !t.deletedAt && t.recurrence !== null)
+    .toArray();
+  return rows.sort(byPosition);
+}
+
+export function useTemplates(): Task[] | undefined {
+  return useLiveQuery(() => listTemplates(), []);
 }
 
 export function useDayTasks(date: string): Task[] | undefined {
@@ -89,4 +206,12 @@ export function useDayTasks(date: string): Task[] | undefined {
 
 export function useInboxTasks(): Task[] | undefined {
   return useLiveQuery(() => listInboxTasks(), []);
+}
+
+export function useOverdueTasks(today: string): Task[] | undefined {
+  return useLiveQuery(() => listOverdueTasks(today), [today]);
+}
+
+export function useUpcomingTasks(today: string): Task[] | undefined {
+  return useLiveQuery(() => listUpcomingTasks(today), [today]);
 }

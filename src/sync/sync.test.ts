@@ -1,37 +1,64 @@
 import 'fake-indexeddb/auto';
+import Dexie from 'dexie';
 import { db } from '../data/db';
 import { createTask, toggleTask } from '../data/tasks';
-import type { Task } from '../data/types';
-import { isPermanentCode, PermanentSyncError, type SyncBackend } from './backend';
-import { fromRow, toRow, type TaskRow } from './mapping';
+import type { HabitLog, SyncedTable, Task } from '../data/types';
+import { saveRow } from '../data/write';
+import {
+  isPermanentCode,
+  PAGE_SIZE,
+  PermanentSyncError,
+  type Row,
+  type SyncBackend,
+} from './backend';
+import { fromRow, toRow, type TaskRow } from './tables';
 import { applyRemote } from './apply';
 import { pullChanges } from './pull';
 import { pushOutbox, rejectedCount } from './push';
 import { startSync } from './engine';
+import { pendingRows } from './useSyncStatus';
 
 const USER = '00000000-0000-4000-8000-00000000000a';
 
-/** In-memory stand-in for Supabase: stores rows and stamps updated_at like the server trigger. */
+/** In-memory stand-in for Supabase: one map per table, stamps updated_at like the server trigger. */
 function fakeBackend() {
-  const rows = new Map<string, TaskRow>();
+  const tables: Record<SyncedTable, Map<string, Row>> = {
+    tasks: new Map(),
+    routines: new Map(),
+    habits: new Map(),
+    habit_logs: new Map(),
+  };
   let clock = Date.parse('2026-12-03T12:00:00Z');
   const stamp = () => new Date(clock++).toISOString();
-  const backend: SyncBackend & { rows: Map<string, TaskRow>; failNext: number } = {
-    rows,
+  const backend: SyncBackend & {
+    tables: typeof tables;
+    rows: Map<string, Row>;
+    failNext: number;
+  } = {
+    tables,
+    rows: tables.tasks,
     failNext: 0,
-    upsertTasks: vi.fn(async (batch: TaskRow[]) => {
+    upsert: vi.fn(async (table: SyncedTable, batch: Row[]) => {
       if (backend.failNext > 0) {
         backend.failNext--;
         throw new Error('network down');
       }
-      for (const r of batch) rows.set(r.id, { ...r, updated_at: stamp() });
+      for (const r of batch) tables[table].set(r.id, { ...r, updated_at: stamp() });
     }),
-    fetchTasksSince: vi.fn(async (since: string | null) =>
-      [...rows.values()]
-        .filter((r) => since === null || r.updated_at! >= since)
-        .sort((a, b) => a.updated_at!.localeCompare(b.updated_at!)),
+    // Like PostgREST: ordered by (updated_at, id), one page at a time; `afterId` continues a page.
+    fetchSince: vi.fn(async (table: SyncedTable, since: string | null, afterId?: string) =>
+      [...tables[table].values()]
+        .filter(
+          (r) =>
+            since === null ||
+            (afterId === undefined
+              ? r.updated_at! >= since
+              : r.updated_at! > since || (r.updated_at === since && r.id > afterId)),
+        )
+        .sort((a, b) => a.updated_at!.localeCompare(b.updated_at!) || a.id.localeCompare(b.id))
+        .slice(0, PAGE_SIZE),
     ),
-    subscribeTasks: vi.fn(() => () => {}),
+    subscribe: vi.fn(() => () => {}),
   };
   return { backend, stamp };
 }
@@ -107,20 +134,21 @@ test('pullChanges applies newer remote rows and advances lastPulledAt', async ()
   const res = await pullChanges(backend);
   expect(res.applied).toBe(1);
   expect((await db.tasks.get(r.id))?.title).toBe('From iPhone');
-  expect((await db.meta.get('lastPulledAt'))?.value).toBe('2026-12-03T12:00:05.000Z');
+  expect((await db.meta.get('lastPulledAt:tasks'))?.value).toBe('2026-12-03T12:00:05.000Z');
   await pullChanges(backend);
-  expect(backend.fetchTasksSince).toHaveBeenLastCalledWith('2026-12-03T12:00:05.000Z');
+  // Re-reads 5 s before the cursor, so a row committed late is not skipped.
+  expect(backend.fetchSince).toHaveBeenCalledWith('tasks', '2026-12-03T12:00:00.000Z');
 });
 
 test('applyRemote ignores older or pending rows', async () => {
   const local = await createTask({ title: 'Local edit', date: '2026-12-03' });
-  // Pending: the local change has not been pushed yet.
+  // Pending: the local change has not been pushed yet and is as recent as the remote row.
   const pending = remoteRow({
     id: local.id,
-    title: 'Remote newer',
-    client_updated_at: '2099-01-01T00:00:00.000Z',
+    title: 'Remote same time',
+    client_updated_at: local.clientUpdatedAt,
   });
-  expect(await applyRemote([pending])).toBe(0);
+  expect(await applyRemote('tasks', [pending])).toBe(0);
   expect((await db.tasks.get(local.id))?.title).toBe('Local edit');
 
   // Older: no pending entry, but the local copy is newer.
@@ -130,7 +158,7 @@ test('applyRemote ignores older or pending rows', async () => {
     title: 'Remote older',
     client_updated_at: '2000-01-01T00:00:00.000Z',
   });
-  expect(await applyRemote([older])).toBe(0);
+  expect(await applyRemote('tasks', [older])).toBe(0);
   expect((await db.tasks.get(local.id))?.title).toBe('Local edit');
 
   // Newer and not pending: applied.
@@ -139,7 +167,7 @@ test('applyRemote ignores older or pending rows', async () => {
     title: 'Remote wins',
     client_updated_at: '2099-01-01T00:00:00.000Z',
   });
-  expect(await applyRemote([newer])).toBe(1);
+  expect(await applyRemote('tasks', [newer])).toBe(1);
   expect((await db.tasks.get(local.id))?.title).toBe('Remote wins');
 });
 
@@ -149,7 +177,7 @@ test('startSync without session keeps outbox', async () => {
   const stop = startSync(backend, () => null);
   await new Promise((r) => setTimeout(r, 30));
   stop();
-  expect(backend.upsertTasks).not.toHaveBeenCalled();
+  expect(backend.upsert).not.toHaveBeenCalled();
   expect(await db.outbox.count()).toBe(1);
 });
 
@@ -158,17 +186,17 @@ test('startSync pushes a local write soon after it happens', async () => {
   const stop = startSync(backend, () => USER, { debounceMs: 10 });
   const t: Task = await createTask({ title: 'Live', date: '2026-12-03' });
   await vi.waitFor(() => expect(backend.rows.has(t.id)).toBe(true), { timeout: 1000 });
-  expect(backend.subscribeTasks).toHaveBeenCalledWith(USER, expect.any(Function));
+  expect(backend.subscribe).toHaveBeenCalledWith(USER, expect.any(Function));
   stop();
 });
 
 test('a row the server rejects is set aside and does not block the others', async () => {
   const { backend } = fakeBackend();
-  const upsert = backend.upsertTasks;
-  backend.upsertTasks = vi.fn(async (batch: TaskRow[]) => {
+  const upsert = backend.upsert;
+  backend.upsert = vi.fn(async (table: SyncedTable, batch: Row[]) => {
     if (batch.some((r) => r.title === 'bad'))
       throw new PermanentSyncError('new row violates check constraint');
-    return upsert(batch);
+    return upsert(table, batch);
   });
   const good = await createTask({ title: 'good', date: '2026-12-03' });
   await createTask({ title: 'bad', date: '2026-12-03' });
@@ -180,7 +208,7 @@ test('a row the server rejects is set aside and does not block the others', asyn
 
 test('a network error keeps every row queued', async () => {
   const { backend } = fakeBackend();
-  backend.upsertTasks = vi.fn(async () => {
+  backend.upsert = vi.fn(async () => {
     throw new Error('Failed to fetch');
   });
   await createTask({ title: 'A', date: '2026-12-03' });
@@ -195,4 +223,122 @@ test('Postgres data, constraint and permission errors are permanent', () => {
   expect(isPermanentCode('42501')).toBe(true); // RLS
   expect(isPermanentCode('PGRST301')).toBe(false); // JWT expired: retry after refresh
   expect(isPermanentCode(undefined)).toBe(false);
+});
+
+const HABIT = '30000000-0000-4000-8000-000000000001';
+
+function habitLog(date: string): HabitLog {
+  const ts = new Date().toISOString();
+  return {
+    id: crypto.randomUUID(),
+    userId: null,
+    habitId: HABIT,
+    date,
+    createdAt: ts,
+    updatedAt: null,
+    clientUpdatedAt: ts,
+    deletedAt: null,
+  };
+}
+
+test('a habit log written offline reaches the server with its table', async () => {
+  const { backend } = fakeBackend();
+  const log = habitLog('2026-12-05');
+  await saveRow('habit_logs', log);
+  await pushOutbox(backend, USER);
+  expect(backend.tables.habit_logs.get(log.id)).toMatchObject({
+    habit_id: HABIT,
+    date: '2026-12-05',
+    user_id: USER,
+  });
+  expect(backend.tables.tasks.size).toBe(0);
+  expect(await db.outbox.count()).toBe(0);
+});
+
+test('pull keeps one cursor per table', async () => {
+  const { backend } = fakeBackend();
+  const t = remoteRow({ updated_at: '2026-12-05T08:00:00.000Z' });
+  backend.tables.tasks.set(t.id, t);
+  backend.tables.habits.set(HABIT, {
+    id: HABIT,
+    user_id: USER,
+    name: 'Lire',
+    icon: 'book',
+    days: [],
+    reminder_time: '07:30:00',
+    routine_id: null,
+    position: 1,
+    archived: false,
+    created_at: '2026-12-05T07:00:00.000Z',
+    updated_at: '2026-12-05T09:00:00.000Z',
+    client_updated_at: '2026-12-05T07:00:00.000Z',
+    deleted_at: null,
+  });
+  await pullChanges(backend);
+  expect((await db.meta.get('lastPulledAt:tasks'))?.value).toBe('2026-12-05T08:00:00.000Z');
+  expect((await db.meta.get('lastPulledAt:habits'))?.value).toBe('2026-12-05T09:00:00.000Z');
+  expect(await db.habits.get(HABIT)).toMatchObject({ name: 'Lire', reminderTime: '07:30' });
+});
+
+test('pull re-reads 5 seconds before the cursor and applies nothing twice', async () => {
+  const { backend } = fakeBackend();
+  const r = remoteRow({ updated_at: '2026-12-05T08:00:00.000Z' });
+  backend.tables.tasks.set(r.id, r);
+  expect((await pullChanges(backend)).applied).toBe(1);
+  expect((await pullChanges(backend)).applied).toBe(0);
+  expect(backend.fetchSince).toHaveBeenLastCalledWith('tasks', '2026-12-05T07:59:55.000Z');
+});
+
+test('the pending badge counts each changed row once', async () => {
+  const t = await createTask({ title: 'Twice', date: '2026-12-05' });
+  await toggleTask(t.id);
+  await toggleTask(t.id);
+  expect(await db.outbox.count()).toBe(3);
+  expect(await pendingRows()).toBe(1);
+});
+
+test('upgrading from version 1 keeps the tasks cursor', async () => {
+  db.close();
+  await Dexie.delete('focus');
+  const v1 = new Dexie('focus');
+  v1.version(1).stores({
+    tasks: 'id, date, status, updatedAt, deletedAt',
+    outbox: '++seq, rowId',
+    meta: 'key',
+  });
+  await v1.open();
+  await v1.table('meta').put({ key: 'lastPulledAt', value: '2026-12-04T10:00:00.000Z' });
+  v1.close();
+  await db.open();
+  expect((await db.meta.get('lastPulledAt:tasks'))?.value).toBe('2026-12-04T10:00:00.000Z');
+});
+
+test('a fourth priority refused by the server loses its star and is sent again without it', async () => {
+  const { backend } = fakeBackend();
+  const upsert = backend.upsert;
+  backend.upsert = vi.fn(async (table: SyncedTable, batch: Row[]) => {
+    if (batch.some((r) => r.is_priority))
+      throw new PermanentSyncError('Trois priorités maximum par jour');
+    return upsert(table, batch);
+  });
+  const t = await createTask({ title: 'Quatrième', date: '2026-12-05', isPriority: true });
+  await pushOutbox(backend, USER);
+  expect(await db.tasks.get(t.id)).toMatchObject({ isPriority: false });
+  expect(await db.outbox.count()).toBe(1);
+  await pushOutbox(backend, USER);
+  expect(backend.rows.get(t.id)).toMatchObject({ title: 'Quatrième', is_priority: false });
+});
+
+test('pull goes past a full page of rows changed in the same instant', async () => {
+  const { backend } = fakeBackend();
+  const at = '2026-12-05T08:00:00.000Z';
+  for (let i = 0; i < PAGE_SIZE + 200; i++) {
+    const r = remoteRow({
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+      updated_at: at,
+    });
+    backend.tables.tasks.set(r.id, r);
+  }
+  expect((await pullChanges(backend)).applied).toBe(PAGE_SIZE + 200);
+  expect(await db.tasks.count()).toBe(PAGE_SIZE + 200);
 });

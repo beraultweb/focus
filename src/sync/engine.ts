@@ -35,7 +35,7 @@ export function startSync(
     running = true;
     try {
       if (!unsubscribe)
-        unsubscribe = backend.subscribeTasks(userId, (row) => void applyRemote([row]));
+        unsubscribe = backend.subscribe(userId, (table, row) => void applyRemote(table, [row]));
       await pushOutbox(backend, userId);
       await pullChanges(backend);
     } catch {
