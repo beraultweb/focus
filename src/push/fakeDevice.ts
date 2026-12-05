@@ -8,6 +8,7 @@ const MAC =
 
 export interface FakeDevice {
   subscribe: ReturnType<typeof vi.fn>;
+  unsubscribe: ReturnType<typeof vi.fn>;
   requestPermission: ReturnType<typeof vi.fn>;
   swListeners: Array<(e: MessageEvent) => void>;
 }
@@ -30,9 +31,14 @@ export function fakeDevice(opts: {
     removeEventListener: vi.fn(),
   })) as unknown as typeof window.matchMedia;
   let sub: PushSubscription | null = null;
+  const unsubscribe = vi.fn(async () => {
+    sub = null;
+    return true;
+  });
   const makeSub = () =>
     ({
       endpoint: 'https://web.push.apple.com/abc',
+      unsubscribe,
       toJSON: () => ({
         endpoint: 'https://web.push.apple.com/abc',
         keys: { p256dh: 'p256', auth: 'auth' },
@@ -62,5 +68,5 @@ export function fakeDevice(opts: {
     },
     requestPermission,
   };
-  return { subscribe, requestPermission, swListeners };
+  return { subscribe, unsubscribe, requestPermission, swListeners };
 }

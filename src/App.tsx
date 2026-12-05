@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { InstallGate } from './app/InstallGuide';
 import { Shell } from './app/Shell';
 import { SignIn } from './auth/SignIn';
 import { isConfigured, supabase } from './auth/supabase';
@@ -13,9 +14,16 @@ export default function App() {
 
   useEffect(() => {
     if (!userId) return;
-    void syncTimezone();
     void refreshPushSubscription();
-    return startSync(supabaseBackend(supabase), () => userId);
+    let zoneChecked = false;
+    return startSync(supabaseBackend(supabase), () => userId, {
+      // Once the account's settings are on the device, never before.
+      onPulled: () => {
+        if (zoneChecked) return;
+        zoneChecked = true;
+        void syncTimezone();
+      },
+    });
   }, [userId]);
 
   if (!isConfigured) {
@@ -29,6 +37,5 @@ export default function App() {
     );
   }
   if (loading) return null;
-  if (!userId) return <SignIn />;
-  return <Shell />;
+  return <InstallGate>{userId ? <Shell /> : <SignIn />}</InstallGate>;
 }

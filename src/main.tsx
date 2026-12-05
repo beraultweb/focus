@@ -7,6 +7,7 @@ import './ui/app.css';
 import { startTheme } from './ui/theme';
 import { Gallery } from './dev/Gallery';
 import App from './App';
+import { InstallGate } from './app/InstallGuide';
 import { Shell } from './app/Shell';
 
 startTheme();
@@ -16,5 +17,15 @@ const showGallery = params.has('gallery');
 const showDemo = import.meta.env.DEV && params.has('demo');
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>{showGallery ? <Gallery /> : showDemo ? <Shell /> : <App />}</StrictMode>,
+  <StrictMode>
+    {showGallery ? (
+      <Gallery />
+    ) : showDemo ? (
+      <InstallGate>
+        <Shell />
+      </InstallGate>
+    ) : (
+      <App />
+    )}
+  </StrictMode>,
 );
