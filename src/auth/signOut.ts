@@ -1,4 +1,5 @@
 import { db } from '../data/db';
+import { forgetPushSubscription } from '../push/push';
 import { supabase } from './supabase';
 
 export type SignOutResult = 'ok' | 'pending';
@@ -12,6 +13,8 @@ export const appReload = { run: () => window.location.reload() };
  */
 export async function signOut(): Promise<SignOutResult> {
   if ((await db.outbox.count()) > 0) return 'pending';
+  // While still signed in: the row can only be deleted by its owner.
+  await forgetPushSubscription();
   // 'local': works offline too; other devices stay signed in.
   await supabase.auth.signOut({ scope: 'local' });
   // Deleting the whole database closes it: a pull still running cannot write rows or a cursor

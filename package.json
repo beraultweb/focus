@@ -1,7 +1,7 @@
 {
   "name": "focus",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Personal productivity PWA: tasks, habits, focus mode and a coach that insists.",
   "license": "MIT",
   "type": "module",
@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "format": "prettier --write .",
     "tokens": "node --experimental-strip-types scripts/build-tokens.ts",
-    "check:pwa": "node --experimental-strip-types scripts/check-pwa.ts"
+    "check:pwa": "node --experimental-strip-types scripts/check-pwa.ts",
+    "setup:push": "node --experimental-strip-types scripts/setup-push.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",

@@ -1,30 +1,12 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
+import type { PGlite } from '@electric-sql/pglite';
+import { A, B, freshDb, asUser } from './helpers';
 
-const A = '00000000-0000-4000-8000-00000000000a';
-const B = '00000000-0000-4000-8000-00000000000b';
 const R1 = '20000000-0000-4000-8000-000000000001';
 const H1 = '30000000-0000-4000-8000-000000000001';
 const L1 = '40000000-0000-4000-8000-000000000001';
 const L2 = '40000000-0000-4000-8000-000000000002';
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-
-async function freshDb() {
-  const db = new PGlite();
-  await db.exec(readFileSync('supabase/tests/supabase-shim.sql', 'utf8'));
-  for (const f of readdirSync('supabase/migrations').sort()) {
-    await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'));
-  }
-  await db.exec(`insert into auth.users (id) values ('${A}'), ('${B}')`);
-  return db;
-}
-
-async function asUser(db: PGlite, user: string) {
-  await db.exec(
-    `set role authenticated; select set_config('request.jwt.claim.sub', '${user}', false);`,
-  );
-}
 
 async function seedHabit(db: PGlite, user = A) {
   await db.query(

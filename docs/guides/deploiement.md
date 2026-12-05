@@ -164,3 +164,69 @@ Ton compte existe : personne d'autre ne doit pouvoir en créer.
 - [ ] Coupe le mode avion : le badge disparaît et la tâche est cochée sur le PC.
 - [ ] Ferme et rouvre l'app en mode avion : elle s'ouvre quand même.
 - [ ] Attends **plus d'une heure**, puis rouvre l'app en mode avion : elle s'ouvre toujours sur tes tâches (pas sur l'écran de connexion).
+
+## 9. Rappels sur l'iPhone
+
+Les rappels arrivent sur l'iPhone, dans l'app installée sur l'écran d'accueil (iOS 16.4 ou plus). Chaque minute, Supabase regarde ce qui doit partir et envoie la notification. À faire une fois, depuis le dossier du projet (`cd ~/Documents/Claude/App`), après avoir récupéré la v0.3.0.
+
+**1. Créer les nouvelles tables et la tâche planifiée**
+
+```bash
+npx supabase db push --remote
+```
+
+Tu dois voir `Applying migration 20261206120000_reminders.sql...`, puis `20261206120100_reminders_cron.sql`, puis `Finished`. Si l'outil propose une commande `migration repair`, ne la lance pas : vérifie que tu es bien dans le dossier du projet.
+
+**2. Créer les clés des notifications**
+
+```bash
+npm run setup:push
+```
+
+Le script demande l'adresse de ton app (celle de Vercel, `https://focus-xxxx.vercel.app`). Il crée les clés et les envoie directement dans les secrets Supabase : tu ne les vois jamais. Il affiche seulement la **clé publique** (`VITE_VAPID_PUBLIC_KEY=…`) : garde ce terminal ouvert, elle sert à l'étape 5.
+
+Il met aussi le **secret du cron** dans ton presse-papiers, sans l'afficher, et attend. Ne colle ce secret nulle part ailleurs qu'à l'étape 3.
+
+**3. Ranger deux valeurs dans le Vault Supabase** (le script attend toujours)
+
+Dans le tableau de bord Supabase : **Integrations → Vault → Secrets → Add new secret** (si tu ne le trouves pas, cherche « Vault » dans la barre de recherche).
+
+1. Name `cron_secret`, Secret : colle (⌘V) → **Add secret**.
+2. Retourne dans le terminal, appuie sur **Entrée** : le script vide le presse-papiers.
+3. Un deuxième secret : Name `project_url`, Secret : ta Project URL (`https://xxxx.supabase.co`, dans **Project Settings → API**) → **Add secret**.
+
+**4. Déployer les deux fonctions**
+
+```bash
+npx supabase functions deploy send-reminders --no-verify-jwt
+```
+
+```bash
+npx supabase functions deploy push-test
+```
+
+Chacune doit finir par `Deployed Functions … send-reminders` (puis `push-test`). La première n'accepte que les appels qui portent le secret du cron.
+
+**5. Donner la clé publique à Vercel**
+
+Sur Vercel, ton projet → **Settings → Environment Variables** → **Add** :
+
+- Key `VITE_VAPID_PUBLIC_KEY`, Value : la clé publique affichée à l'étape 2.
+- Coche **Production** et **Preview** → **Save**.
+
+Puis **Deployments** → le plus récent → menu **⋯** → **Redeploy**. Le script l'a déjà écrite dans ton `.env.local` pour le mode local.
+
+**6. Sur l'iPhone**
+
+1. Ouvre **Focus** depuis l'icône de l'écran d'accueil (pas depuis Safari).
+2. Sur Aujourd'hui, le coach propose « Active les rappels » → **Activer les rappels** → **Autoriser**.
+3. **Réglages** (le bouton à deux traits, en haut) → **Rappels** → **Envoyer une notification de test**. Elle arrive en quelques secondes.
+4. Dans les mêmes réglages, règle l'insistance, tes heures et le silence de la nuit.
+
+Si l'iPhone affiche « Refusées » : **Réglages iOS → Notifications → Focus** → autorise.
+
+**7. Vérifier que le cron tourne**
+
+Dans Supabase : **Integrations → Cron → Jobs** → `send-reminders` → **History**. Une ligne par minute, en **succeeded**. Dans **Edge Functions → send-reminders → Invocations**, les appels répondent `200`.
+
+Test complet : crée une priorité avec une échéance dans l'heure. Les rappels arrivent ; touche la notification, l'app s'ouvre sur la tâche ; coche-la, plus rien n'arrive. Pendant tes heures de silence, rien n'arrive.

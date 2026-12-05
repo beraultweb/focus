@@ -1,3 +1,11 @@
+import { isoWeekday } from '../../supabase/functions/_shared/recurrence.ts';
+import {
+  addDays,
+  formatHour,
+  zonedDate,
+  zonedTime,
+} from '../../supabase/functions/_shared/time.ts';
+
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function toDate(date: string): Date {
@@ -28,11 +36,7 @@ export function formatDuration(min: number): string {
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
-/** '14:00' → '14 h', '09:30' → '9 h 30' */
-export function formatHour(hhmm: string): string {
-  const [h, m] = hhmm.split(':').map(Number);
-  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
-}
+export { formatHour };
 
 const SHORT_DAYS = ['lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.', 'dim.'];
 
@@ -49,4 +53,18 @@ export function formatRecurrence(rec: {
   if (days.length === 0) return 'Chaque semaine';
   if (days.length === 7) return 'Tous les jours';
   return capitalize(days.map((d) => SHORT_DAYS[d - 1]).join(', '));
+}
+
+/** The next reminder of a task: « Prochain rappel : aujourd'hui 13 h 30 », « … demain 8 h », « … jeu. 8 h ». */
+export function formatNextReminder(at: Date | null, now: Date, tz: string): string {
+  if (!at) return 'Pas de rappel prévu';
+  const day = zonedDate(at, tz);
+  const today = zonedDate(now, tz);
+  const label =
+    day === today
+      ? "aujourd'hui"
+      : day === addDays(today, 1)
+        ? 'demain'
+        : SHORT_DAYS[isoWeekday(day) - 1];
+  return `Prochain rappel : ${label} ${formatHour(zonedTime(at, tz))}`;
 }
