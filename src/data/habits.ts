@@ -11,7 +11,8 @@ export { isScheduled } from './streaks';
 /** Fixed namespace for habit log ids: the same habit and day give the same id on every device. */
 const HABIT_NAMESPACE = 'c3d4a7e2-58b1-4f0e-9d6a-2b7f41e8c905';
 
-const NAME_MAX = 200;
+/** Same limit as the check constraints on public.habits.name and public.routines.name. */
+const NAME_MAX = 100;
 const now = () => new Date().toISOString();
 
 let lastPosition = 0;

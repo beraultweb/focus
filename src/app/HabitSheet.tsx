@@ -49,6 +49,7 @@ export function AddHabitSheet({
           onChange={(e) => setName(e.target.value)}
           placeholder="Méditer, lire, boire de l'eau…"
           aria-label="Nouvelle habitude"
+          maxLength={100}
           enterKeyHint="done"
           autoFocus
         />
@@ -85,7 +86,7 @@ function HabitForm({ habit, onClose }: { habit: Habit; onClose: () => void }) {
         className="app-input app-title-input"
         aria-label="Nom"
         value={name}
-        maxLength={200}
+        maxLength={100}
         onChange={(e) => {
           setName(e.target.value);
           save({ name: e.target.value });

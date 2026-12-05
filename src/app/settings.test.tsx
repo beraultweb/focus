@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { db } from '../data/db';
 import { createTask } from '../data/tasks';
 import { localDate } from '../lib/dates';
+import { appReload } from '../auth/signOut';
 import { loadTheme } from '../ui/theme';
 import { Shell } from './Shell';
 
@@ -13,6 +14,7 @@ vi.mock('../auth/supabase', () => ({
 }));
 
 beforeEach(async () => {
+  appReload.run = vi.fn();
   await db.delete();
   await db.open();
   localStorage.clear();
@@ -63,8 +65,12 @@ test('sign-out clears the local data', async () => {
   render(<Shell />);
   const sheet = await openSettings();
   await confirmSignOut(sheet);
-  await vi.waitFor(() => expect(signOut).toHaveBeenCalled());
-  await vi.waitFor(async () => expect(await db.tasks.count()).toBe(0));
-  expect(await db.meta.count()).toBe(0);
+  await vi.waitFor(() => expect(appReload.run).toHaveBeenCalled());
+  expect(signOut).toHaveBeenCalled();
   expect(localStorage.getItem('focus.lastUserId')).toBeNull();
+  // A sync still running cannot write anything back once the data is wiped.
+  await expect(db.meta.put({ key: 'lastPulledAt:tasks', value: 'x' })).rejects.toThrow();
+  await db.open();
+  expect(await db.tasks.count()).toBe(0);
+  expect(await db.meta.count()).toBe(0);
 });

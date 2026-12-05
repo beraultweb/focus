@@ -3,6 +3,9 @@ import { supabase } from './supabase';
 
 export type SignOutResult = 'ok' | 'pending';
 
+/** Restarts the app on a clean slate (replaced in tests). */
+export const appReload = { run: () => window.location.reload() };
+
 /**
  * Signs out and wipes this device's copy of the data (it stays on the account). Refused while
  * changes wait in the outbox: they would be lost.
@@ -11,9 +14,10 @@ export async function signOut(): Promise<SignOutResult> {
   if ((await db.outbox.count()) > 0) return 'pending';
   // 'local': works offline too; other devices stay signed in.
   await supabase.auth.signOut({ scope: 'local' });
-  await db.transaction('rw', db.tables, async () => {
-    await Promise.all(db.tables.map((t) => t.clear()));
-  });
+  // Deleting the whole database closes it: a pull still running cannot write rows or a cursor
+  // back after the wipe. The reload then starts the app on a fresh, empty database.
+  await db.delete();
   localStorage.removeItem('focus.lastUserId');
+  appReload.run();
   return 'ok';
 }

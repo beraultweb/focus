@@ -19,7 +19,7 @@ function RoutineForm({ routine, onClose }: { routine: Routine; onClose: () => vo
         className="app-input app-title-input"
         aria-label="Nom de la routine"
         value={name}
-        maxLength={200}
+        maxLength={100}
         onChange={(e) => {
           setName(e.target.value);
           void renameRoutine(routine.id, e.target.value);
