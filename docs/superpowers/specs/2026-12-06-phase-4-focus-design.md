@@ -84,17 +84,17 @@ Arrêter à tout moment ──▶ fin (stopped)            « Encore une session
 
 Nouvelle table synchronisée **`focus_sessions`** (mêmes colonnes communes et même mécanique de synchro que `tasks` : `id`, `user_id`, `created_at`, `updated_at`, `client_updated_at`, `deleted_at`, trigger `lww`, RLS « mes lignes »). Elle remplace la description de la spec §4 :
 
-| Colonne | Type | Sens |
-|---|---|---|
-| `task_ids` | `uuid[]` | tâches de la session (au moins une) |
-| `planned_min` | `int` | durée du focus, 5 à 180 |
-| `break_min` | `int` | durée de la pause entre sessions, 0 à 30 |
-| `started_at` | `timestamptz` | lancement |
-| `ends_at` | `timestamptz` | fin prévue du focus, **décalée à chaque reprise** de la durée de la pause |
-| `paused_at` | `timestamptz null` | début de la pause en cours, sinon null |
-| `focus_s` | `int` | secondes de focus réellement faites, figées à l'arrêt ou à la fin (pour les stats) |
-| `status` | `text` | `running` · `paused` · `done` · `stopped` |
-| `outcome_note` | `text null` | réponse libre à « Qu'as-tu accompli ? » |
+| Colonne        | Type               | Sens                                                                               |
+| -------------- | ------------------ | ---------------------------------------------------------------------------------- |
+| `task_ids`     | `uuid[]`           | tâches de la session (au moins une)                                                |
+| `planned_min`  | `int`              | durée du focus, 5 à 180                                                            |
+| `break_min`    | `int`              | durée de la pause entre sessions, 0 à 30                                           |
+| `started_at`   | `timestamptz`      | lancement                                                                          |
+| `ends_at`      | `timestamptz`      | fin prévue du focus, **décalée à chaque reprise** de la durée de la pause          |
+| `paused_at`    | `timestamptz null` | début de la pause en cours, sinon null                                             |
+| `focus_s`      | `int`              | secondes de focus réellement faites, figées à l'arrêt ou à la fin (pour les stats) |
+| `status`       | `text`             | `running` · `paused` · `done` · `stopped`                                          |
+| `outcome_note` | `text null`        | réponse libre à « Qu'as-tu accompli ? »                                            |
 
 **L'état réel se calcule à partir des heures**, jamais d'un minuteur : une fonction pure partagée `focusState(session, now)` (dans `supabase/functions/_shared/focus.ts`, utilisée par l'app, `focus-status` et `send-reminders`) renvoie la phase (`focus` · `paused` · `break` · `over`), l'heure de fin de la phase en cours et les secondes restantes. Une pause dont les 5 minutes sont écoulées est traitée comme une reprise : focus jusqu'à `ends_at + 5 min`. C'est ce qui garantit la reprise automatique sans appareil ouvert. Quand l'app voit ce cas, elle normalise la ligne (`status = running`, `paused_at = null`, `ends_at` décalé). **[choix Claude]**
 
@@ -140,6 +140,7 @@ Nouvelle table **`extension_tokens`** (`id`, `user_id`, `token_hash` unique, `la
   ```
 
   « Retour au travail » revient à la page précédente (ou ferme l'onglet s'il n'y en a pas). « J'en ai besoin pour bosser » n'est actif qu'après **10 secondes** passées sur la page ; il autorise ce domaine **jusqu'à la fin de la session**, puis ouvre l'adresse demandée. Les autorisations sont gardées dans l'extension (par ordinateur et par session), pas sur le serveur. **[choix Claude]**
+
 - **Lien avec le compte** : Réglages > Focus > « Relier un ordinateur » génère un code (jeton aléatoire de 32 octets, plus l'adresse du projet, en une seule chaîne à copier), affiché **une seule fois**, et ajoute une ligne à `extension_tokens` avec un nom (« Mac », « PC »…). La liste des ordinateurs reliés s'affiche avec « Délier » pour chacun (la ligne est supprimée, cet ordinateur cesse de bloquer). Le code se colle une fois dans la petite fenêtre de l'extension, qui demande alors l'accès au domaine du projet (le zip de release ne peut pas le connaître d'avance).
 - **Edge Function `focus-status`** (sans JWT Supabase, authentifiée par le jeton dans l'en-tête `Authorization`) : retrouve l'utilisateur par l'empreinte dans `extension_tokens` (clé service, met à jour `last_seen_at`), lit sa session en cours et ses `blocked_sites`, renvoie `{ phase, phaseEndsAt, sessionId, taskTitle, blockedSites }`. Rien d'autre.
 - **Extension** (`extension/`, Manifest V3, permissions minimales : `declarativeNetRequest`, `alarms`, `storage`, accès au seul domaine Supabase du projet, demandé au collage du code) : interroge `focus-status` toutes les 30 s et au démarrage de Chrome ; programme aussi une alarme à `phaseEndsAt` pour lever ou poser le blocage à l'heure exacte.
