@@ -1,6 +1,7 @@
 import type { Table } from 'dexie';
 import { db } from '../data/db';
 import type {
+  FocusSession,
   Habit,
   HabitLog,
   Recurrence,
@@ -183,11 +184,52 @@ export const TABLES: Record<SyncedTable, TableSpec> = {
         review_time: s.reviewTime,
         quiet_start: s.quietStart,
         quiet_end: s.quietEnd,
+        blocked_sites: s.blockedSites,
+        ios_shortcut_name: s.iosShortcutName,
+        custom_focus_min: s.customFocusMin,
+        custom_break_min: s.customBreakMin,
       };
     },
     fromRow: (r): Settings => ({ ...fromCommon(r), ...settingsFromRow(r) }),
   },
+  focus_sessions: {
+    local: () => db.focusSessions as unknown as Table<Synced, string>,
+    toRow: (row, u) => {
+      const f = row as FocusSession;
+      return {
+        ...common(f, u),
+        task_ids: f.taskIds,
+        planned_min: f.plannedMin,
+        break_min: f.breakMin,
+        started_at: f.startedAt,
+        ends_at: f.endsAt,
+        paused_at: f.pausedAt,
+        focus_s: f.focusS,
+        status: f.status,
+        outcome_note: f.outcomeNote,
+      };
+    },
+    fromRow: (r): FocusSession => ({
+      ...fromCommon(r),
+      taskIds: (r.task_ids as string[] | null) ?? [],
+      plannedMin: r.planned_min as number,
+      breakMin: r.break_min as number,
+      startedAt: r.started_at as string,
+      endsAt: r.ends_at as string,
+      pausedAt: (r.paused_at as string | null) ?? null,
+      focusS: (r.focus_s as number | null) ?? 0,
+      status: r.status as FocusSession['status'],
+      outcomeNote: (r.outcome_note as string | null) ?? null,
+    }),
+  },
 };
 
 /** Pull order: parents before children, so a log never arrives before its habit. */
-export const TABLE_ORDER: SyncedTable[] = ['settings', 'routines', 'habits', 'habit_logs', 'tasks'];
+export const TABLE_ORDER: SyncedTable[] = [
+  'settings',
+  'routines',
+  'habits',
+  'habit_logs',
+  'tasks',
+  'focus_sessions',
+];

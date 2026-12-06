@@ -11,7 +11,9 @@ import {
   type Row,
   type SyncBackend,
 } from './backend';
-import { fromRow, toRow, type TaskRow } from './tables';
+import { fromRow, TABLES, toRow, type TaskRow } from './tables';
+import type { FocusSession, Settings } from '../data/types';
+import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/settings.ts';
 import { applyRemote } from './apply';
 import { pullChanges } from './pull';
 import { pushOutbox, rejectedCount } from './push';
@@ -28,6 +30,7 @@ function fakeBackend() {
     habits: new Map(),
     habit_logs: new Map(),
     settings: new Map(),
+    focus_sessions: new Map(),
   };
   let clock = Date.parse('2026-12-03T12:00:00Z');
   const stamp = () => new Date(clock++).toISOString();
@@ -287,7 +290,7 @@ test('pull re-reads 5 seconds before the cursor and applies nothing twice', asyn
   backend.tables.tasks.set(r.id, r);
   expect((await pullChanges(backend)).applied).toBe(1);
   expect((await pullChanges(backend)).applied).toBe(0);
-  expect(backend.fetchSince).toHaveBeenLastCalledWith('tasks', '2026-12-05T07:59:55.000Z');
+  expect(backend.fetchSince).toHaveBeenCalledWith('tasks', '2026-12-05T07:59:55.000Z');
 });
 
 test('the pending badge counts each changed row once', async () => {
@@ -356,4 +359,89 @@ test('startSync tells when a pull worked, never before', async () => {
   backend.fetchSince = vi.fn(async () => []);
   await vi.waitFor(() => expect(onPulled).toHaveBeenCalled(), { timeout: 1000 });
   stop();
+});
+
+test('focus sessions map to and from the server row', () => {
+  const s: FocusSession = {
+    id: 'f1',
+    userId: USER,
+    taskIds: ['t1', 't2'],
+    plannedMin: 50,
+    breakMin: 10,
+    startedAt: '2026-12-07T10:00:00.000Z',
+    endsAt: '2026-12-07T10:53:00.000Z',
+    pausedAt: '2026-12-07T10:20:00.000Z',
+    focusS: 0,
+    status: 'paused',
+    outcomeNote: null,
+    createdAt: '2026-12-07T10:00:00.000Z',
+    updatedAt: null,
+    clientUpdatedAt: '2026-12-07T10:20:00.000Z',
+    deletedAt: null,
+  };
+  const r = TABLES.focus_sessions.toRow(s, USER);
+  expect(r).toMatchObject({
+    task_ids: ['t1', 't2'],
+    planned_min: 50,
+    break_min: 10,
+    started_at: s.startedAt,
+    ends_at: s.endsAt,
+    paused_at: s.pausedAt,
+    focus_s: 0,
+    status: 'paused',
+    outcome_note: null,
+  });
+  expect(TABLES.focus_sessions.fromRow({ ...r, updated_at: null })).toEqual(s);
+});
+
+test('focus settings travel with the settings row', () => {
+  const s: Settings = {
+    ...DEFAULT_SETTINGS,
+    blockedSites: ['youtube.com'],
+    iosShortcutName: 'Travail',
+    customFocusMin: 35,
+    customBreakMin: 0,
+    id: 's1',
+    userId: USER,
+    createdAt: '2026-12-07T10:00:00.000Z',
+    updatedAt: null,
+    clientUpdatedAt: '2026-12-07T10:00:00.000Z',
+    deletedAt: null,
+  };
+  const r = TABLES.settings.toRow(s, USER);
+  expect(r).toMatchObject({
+    blocked_sites: ['youtube.com'],
+    ios_shortcut_name: 'Travail',
+    custom_focus_min: 35,
+    custom_break_min: 0,
+  });
+  expect(TABLES.settings.fromRow({ ...r, updated_at: null })).toEqual(s);
+});
+
+test('upgrading to version 4 gives the stored settings the focus defaults', async () => {
+  db.close();
+  await Dexie.delete('focus');
+  const v3 = new Dexie('focus');
+  v3.version(1).stores({
+    tasks: 'id, date, status, updatedAt, deletedAt',
+    outbox: '++seq, rowId',
+    meta: 'key',
+  });
+  v3.version(2).stores({
+    routines: 'id, position',
+    habits: 'id, routineId, position',
+    habitLogs: 'id, habitId, date, [habitId+date]',
+  });
+  v3.version(3).stores({ settings: 'id' });
+  await v3.open();
+  await v3.table('settings').put({ id: 's1', insistence: 'kick', blockedSites: undefined });
+  v3.close();
+  await db.open();
+  expect(await db.settings.get('s1')).toMatchObject({
+    insistence: 'kick',
+    blockedSites: DEFAULT_SETTINGS.blockedSites,
+    iosShortcutName: 'Focus',
+    customFocusMin: 40,
+    customBreakMin: 8,
+  });
 });

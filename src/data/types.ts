@@ -1,3 +1,4 @@
+import type { FocusSessionCore } from '../../supabase/functions/_shared/focus.ts';
 import type { ReminderSettings } from '../../supabase/functions/_shared/settings.ts';
 
 export type TaskStatus = 'open' | 'done' | 'dropped';
@@ -9,7 +10,8 @@ export interface Recurrence {
 }
 
 /** The tables the sync engine keeps in step with Supabase (server names). */
-export type SyncedTable = 'tasks' | 'routines' | 'habits' | 'habit_logs' | 'settings';
+export type SyncedTable =
+  'tasks' | 'routines' | 'habits' | 'habit_logs' | 'settings' | 'focus_sessions';
 
 /** Columns every synced row has. */
 export interface Synced {
@@ -62,6 +64,9 @@ export interface HabitLog extends Synced {
 
 /** The user's reminder settings: one row per user, id derived from the user id. */
 export interface Settings extends Synced, ReminderSettings {}
+
+/** A focus session as stored on the device. Mirrors public.focus_sessions in camelCase. */
+export interface FocusSession extends Synced, FocusSessionCore {}
 
 export interface OutboxEntry {
   seq?: number;
