@@ -23,6 +23,7 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run check:pwa
+      - run: npm run build:extension
 
   functions:
     runs-on: ubuntu-latest
@@ -33,7 +34,7 @@ jobs:
           deno-version: v2.x
       - name: Type-check the Edge Functions with Deno
         run: |
-          for f in send-reminders push-test; do
+          for f in send-reminders push-test focus-status; do
             (cd "supabase/functions/$f" && deno check index.ts)
           done
 

@@ -1,5 +1,6 @@
 // The coach's words: a catalogue per situation, in the Encre tone (demanding but kind, never
 // guilt). Notifications and the message of the moment on Today both come from here.
+import type { FocusSessionCore, FocusState } from './focus.ts';
 import type { CoachSituation } from './reminders.ts';
 import type { ReminderSettings } from './settings.ts';
 import { formatHour, zonedDate, zonedTime } from './time.ts';
@@ -112,6 +113,51 @@ export const CATALOG: Record<CoachSituation, readonly string[]> = {
     'Priorités du jour : faites. Belle journée.',
     "Tu as tenu tes priorités. Le reste, c'est du bonus.",
   ],
+  focusStart: [
+    "C'est parti. Une seule chose à la fois, et le reste attend.",
+    'Les premières minutes sont les plus dures. Tiens bon.',
+    'Le téléphone peut attendre. Toi, tu avances.',
+  ],
+  focusHalf: [
+    'Tu as passé la moitié. Garde ce rythme.',
+    'Mi-parcours. Tu es dedans, ne lâche rien maintenant.',
+    'La moitié est faite. Ce qui reste est plus court que ce que tu as fait.',
+  ],
+  focusLast: [
+    'Plus que quelques minutes. Finis proprement.',
+    'Dernière ligne droite. Termine ce que tu as commencé.',
+    'Presque fini. Encore un effort, et tu souffles.',
+  ],
+  focusPaused: [
+    'Petite pause. Dans quelques minutes, ça reprend tout seul.',
+    "Respire, bois un verre d'eau. Le minuteur repart bientôt.",
+    'Pause courte, retour rapide. Ne te laisse pas embarquer ailleurs.',
+  ],
+  focusBreak: [
+    'Bien joué. Lève-toi, étire-toi, regarde au loin.',
+    "Pause méritée. Loin de l'écran, si tu peux.",
+    "Tu as tenu jusqu'au bout. Profite de ta pause.",
+  ],
+  focusOutcome: [
+    "C'est fini. Qu'as-tu accompli ?",
+    "Session terminée. Note ce que tu as fait avant d'oublier.",
+    'Bravo pour cette session. Un mot sur ce que tu as avancé ?',
+  ],
+  focusEnd: [
+    'Session terminée. Bien joué, prends ta pause.',
+    "C'est fini pour cette session. Lève-toi un moment.",
+    'Temps écoulé. Tu as tenu, fais une pause.',
+  ],
+  focusResume: [
+    'La pause est finie. On reprend.',
+    "Cinq minutes, c'est passé. Retour au travail.",
+    'Ta session repart. Reviens à ce que tu faisais.',
+  ],
+  focusBreakEnd: [
+    'La pause est terminée. Une autre session ?',
+    "Fin de la pause. On s'y remet ?",
+    'Pause finie. Choisis la suite et relance-toi.',
+  ],
 };
 
 /** FNV-1a: a small stable hash, so the same seed always picks the same words. */
@@ -184,4 +230,19 @@ export function coachOfMoment(
   if (open.length && hhmm < s.afternoonTime) return say('momentMorning', 'calm');
   if (input.priorities.length && !open.length) return say('momentBravo', 'calm');
   return null;
+}
+
+/** The coach's words on the focus timer: one text per phase, the same for the whole phase. */
+export function focusCoach(state: FocusState, s: FocusSessionCore, now: Date): string {
+  void now; // the phase in `state` already reflects it
+  const total = s.plannedMin * 60;
+  let situation: CoachSituation;
+  if (state.phase === 'focus') {
+    if (state.remainingS <= 300) situation = 'focusLast';
+    else if (total - state.remainingS >= total / 2) situation = 'focusHalf';
+    else situation = 'focusStart';
+  } else if (state.phase === 'paused') situation = 'focusPaused';
+  else if (state.phase === 'break') situation = 'focusBreak';
+  else situation = 'focusOutcome';
+  return coachText(situation, `${s.id}:${situation}`, 0);
 }

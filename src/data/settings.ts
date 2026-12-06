@@ -20,7 +20,10 @@ const KEYS = Object.keys(DEFAULT_SETTINGS) as Array<keyof ReminderSettings>;
 
 function pick(row: Settings | undefined): ReminderSettings {
   if (!row) return { ...DEFAULT_SETTINGS };
-  return Object.fromEntries(KEYS.map((k) => [k, row[k]])) as unknown as ReminderSettings;
+  // A row saved before a setting existed lacks it: the default applies.
+  return Object.fromEntries(
+    KEYS.map((k) => [k, row[k] ?? DEFAULT_SETTINGS[k]]),
+  ) as unknown as ReminderSettings;
 }
 
 /** The device holds one user's data: their single settings row, if any. */

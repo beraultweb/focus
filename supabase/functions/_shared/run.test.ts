@@ -1,4 +1,4 @@
-import type { Reminder, RTask } from './reminders.ts';
+import type { Reminder, ReminderData, RTask } from './reminders.ts';
 import {
   payloadOf,
   runReminders,
@@ -37,7 +37,10 @@ const sub = (id: string): PushSub => ({
 });
 
 /** In-memory store: one shared reminder_log, so two runs see each other's claims. */
-function fakeStore(users: Record<string, { tasks: RTask[]; subs: PushSub[] }>, failing = '') {
+function fakeStore(
+  users: Record<string, { tasks: RTask[]; subs: PushSub[]; focus?: ReminderData['focus'] }>,
+  failing = '',
+) {
   const log = new Set<string>();
   const deleted: string[] = [];
   const store: ReminderStore = {
@@ -48,7 +51,14 @@ function fakeStore(users: Record<string, { tasks: RTask[]; subs: PushSub[] }>, f
       if (userId === failing) throw new Error('database down');
       const u = users[userId];
       return {
-        data: { settings: DEFAULT_SETTINGS, tasks: u.tasks, habits: [], routines: [], logs: [] },
+        data: {
+          settings: DEFAULT_SETTINGS,
+          tasks: u.tasks,
+          habits: [],
+          routines: [],
+          logs: [],
+          focus: u.focus ?? null,
+        },
         sentKeys: new Set(
           [...log].filter((k) => k.startsWith(`${userId}|`)).map((k) => k.split('|')[1]),
         ),
@@ -138,4 +148,28 @@ test('the cron secret must match exactly', () => {
   expect(sameSecret('abc', 'ab')).toBe(false);
   expect(sameSecret('', '')).toBe(false);
   expect(sameSecret(null, 'abc')).toBe(false);
+});
+
+test('focus reminders go out with the focus payload', async () => {
+  const focus = {
+    session: {
+      id: 'f1',
+      taskIds: ['t1'],
+      plannedMin: 25,
+      breakMin: 5,
+      startedAt: new Date(NOW.getTime() - 26 * 60_000).toISOString(),
+      endsAt: new Date(NOW.getTime() - 60_000).toISOString(),
+      pausedAt: null,
+      focusS: 0,
+      status: 'running' as const,
+      outcomeNote: null,
+      deletedAt: null,
+    },
+    taskTitle: 'Dossier',
+  };
+  const { store, log } = fakeStore({ A: { tasks: [], subs: [sub('s1')], focus } });
+  const { sender, sent } = fakeSender();
+  expect(await runReminders(NOW, store, sender)).toEqual({ sent: 1, gone: 0, errors: 0 });
+  expect([...log][0]).toMatch(/^A\|focus:f1:end:/);
+  expect(sent[0].payload).toMatchObject({ title: 'Focus', tag: 'focus', url: '/?focus=1' });
 });

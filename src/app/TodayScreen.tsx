@@ -7,6 +7,7 @@ import { formatDayParts } from '../lib/format';
 import { dayProgress, groupByTimeOfDay } from '../lib/progress';
 import { useToday } from '../lib/useToday';
 import { CoachMessage, DayProgress } from '../ui/encre';
+import { FocusLaunch } from './FocusLaunch';
 import { HabitsBlock } from './HabitsBlock';
 import { MomentCoach } from './MomentCoach';
 import { OverdueBlock } from './OverdueBlock';
@@ -20,9 +21,11 @@ import { UpcomingBlock } from './UpcomingBlock';
 export function TodayScreen({
   onOpen,
   onOpenHabit,
+  onFocus,
 }: {
   onOpen: (t: Task) => void;
   onOpenHabit: (habitId: string) => void;
+  onFocus: (taskId?: string) => void;
 }) {
   const today = useToday();
   useEffect(() => {
@@ -50,6 +53,10 @@ export function TodayScreen({
       {progress.total ? <DayProgress done={progress.done} total={progress.total} /> : null}
       <OverdueBlock today={today} onOpen={onOpen} />
       <PrioritiesBlock today={today} priorities={priorities} onOpen={onOpen} />
+      <FocusLaunch
+        priorityId={priorities.find((p) => p.status === 'open')?.id ?? null}
+        onFocus={onFocus}
+      />
       {refused ? (
         <CoachMessage tone="insist" from="Coach">
           {PRIORITY_LIMIT_TEXT}

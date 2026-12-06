@@ -1,6 +1,7 @@
 // Which reminders a user gets on a day, and which are due now. Pure: no network, no clock, no
 // storage. The Edge Function sends what dueReminders returns; the app shows nextReminder.
 // Rules: docs/superpowers/specs/2026-12-05-phase-3-rappels-design.md §5.3.
+import type { FocusSessionCore } from './focus.ts';
 import { coachText } from './coach.ts';
 import { isoWeekday, occurrenceId, occursOn, type Recurrence } from './recurrence.ts';
 import { isQuiet, type ReminderSettings } from './settings.ts';
@@ -30,7 +31,17 @@ export type CoachSituation =
   | 'momentPriorityLate'
   | 'momentStreak'
   | 'momentMorning'
-  | 'momentBravo';
+  | 'momentBravo'
+  // Focus session: on the timer, then the notifications
+  | 'focusStart'
+  | 'focusHalf'
+  | 'focusLast'
+  | 'focusPaused'
+  | 'focusBreak'
+  | 'focusOutcome'
+  | 'focusEnd'
+  | 'focusResume'
+  | 'focusBreakEnd';
 
 export interface RTask {
   id: string;
@@ -76,11 +87,13 @@ export interface ReminderData {
   habits: RHabit[];
   routines: RRoutine[];
   logs: RLog[];
+  /** The current focus session, if any, with its first task's title. */
+  focus?: { session: FocusSessionCore; taskTitle: string | null } | null;
 }
 
 export interface Reminder {
   key: string; // kind:targetId:day:step, unique per user in reminder_log
-  kind: 'task' | 'habit' | 'routine';
+  kind: 'task' | 'habit' | 'routine' | 'focus';
   targetId: string;
   step: string;
   nth: number; // rank in the target's series that day, to vary the coach's words

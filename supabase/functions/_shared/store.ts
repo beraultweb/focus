@@ -1,5 +1,7 @@
 // Supabase access for send-reminders, with the service key (the function serves every user).
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { FocusSessionCore } from './focus.ts';
+import type { FocusStatusStore } from './focusStatus.ts';
 import type { RHabit, RLog, RRoutine, RTask } from './reminders.ts';
 import type { PushSub, ReminderStore } from './run.ts';
 import { occurrenceId } from './recurrence.ts';
@@ -34,6 +36,50 @@ function toTask(r: Row): RTask {
     createdAt: r.created_at as string,
     deletedAt: (r.deleted_at as string | null) ?? null,
   };
+}
+
+const FOCUS_COLUMNS =
+  'id, task_ids, planned_min, break_min, started_at, ends_at, paused_at, focus_s, status, outcome_note, deleted_at';
+
+/** The user's focus session that matters now: the latest started in the last day, not deleted. */
+async function currentFocusSession(
+  db: SupabaseClient,
+  userId: string,
+  now: Date,
+): Promise<FocusSessionCore | null> {
+  const rows = check(
+    await db
+      .from('focus_sessions')
+      .select(FOCUS_COLUMNS)
+      .eq('user_id', userId)
+      .is('deleted_at', null)
+      .gte('started_at', new Date(now.getTime() - DAY).toISOString()),
+  ) as Row[];
+  const r = rows.reduce<Row | null>(
+    (a, b) => (!a || (b.started_at as string) > (a.started_at as string) ? b : a),
+    null,
+  );
+  if (!r) return null;
+  return {
+    id: r.id as string,
+    taskIds: (r.task_ids as string[] | null) ?? [],
+    plannedMin: r.planned_min as number,
+    breakMin: r.break_min as number,
+    startedAt: r.started_at as string,
+    endsAt: r.ends_at as string,
+    pausedAt: (r.paused_at as string | null) ?? null,
+    focusS: (r.focus_s as number | null) ?? 0,
+    status: r.status as FocusSessionCore['status'],
+    outcomeNote: (r.outcome_note as string | null) ?? null,
+    deletedAt: null,
+  };
+}
+
+async function taskTitle(db: SupabaseClient, id: string): Promise<string | null> {
+  const row = check(
+    await db.from('tasks').select('title').eq('id', id).maybeSingle(),
+  ) as Row | null;
+  return (row?.title as string | undefined) ?? null;
 }
 
 export function supabaseStore(db: SupabaseClient): ReminderStore {
@@ -120,9 +166,18 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
       ] as Row[]) {
         tasks.set(r.id as string, toTask(r));
       }
+      const session = await currentFocusSession(db, userId, now);
+      const first = session?.taskIds[0];
+      const focus = session
+        ? {
+            session,
+            taskTitle: first ? (tasks.get(first)?.title ?? (await taskTitle(db, first))) : null,
+          }
+        : null;
       return {
         data: {
           settings,
+          focus,
           tasks: [...tasks.values()],
           habits: (check(habits) as Row[]).map((r): RHabit => ({
             id: r.id as string,
@@ -166,6 +221,39 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
 
     async deleteSubscription(id) {
       check(await db.from('push_subscriptions').delete().eq('id', id));
+    },
+  };
+}
+
+/** Supabase access for focus-status, with the service key: the token hash finds the user. */
+export function focusStatusStore(db: SupabaseClient): FocusStatusStore {
+  return {
+    async userForHash(hash) {
+      const row = check(
+        await db.from('extension_tokens').select('user_id').eq('token_hash', hash).maybeSingle(),
+      ) as Row | null;
+      return (row?.user_id as string | undefined) ?? null;
+    },
+    async touch(hash, now) {
+      check(
+        await db
+          .from('extension_tokens')
+          .update({ last_seen_at: now.toISOString() })
+          .eq('token_hash', hash),
+      );
+    },
+    currentSession: (userId, now) => currentFocusSession(db, userId, now),
+    taskTitle: (id) => taskTitle(db, id),
+    async blockedSites(userId) {
+      const row = check(
+        await db
+          .from('settings')
+          .select('blocked_sites')
+          .eq('user_id', userId)
+          .is('deleted_at', null)
+          .maybeSingle(),
+      ) as Row | null;
+      return row ? settingsFromRow(row).blockedSites : DEFAULT_SETTINGS.blockedSites;
     },
   };
 }

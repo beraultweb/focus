@@ -1,5 +1,15 @@
 import Dexie, { type EntityTable } from 'dexie';
-import type { Habit, HabitLog, MetaEntry, OutboxEntry, Routine, Settings, Task } from './types';
+import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/settings.ts';
+import type {
+  FocusSession,
+  Habit,
+  HabitLog,
+  MetaEntry,
+  OutboxEntry,
+  Routine,
+  Settings,
+  Task,
+} from './types';
 
 export class FocusDB extends Dexie {
   tasks!: EntityTable<Task, 'id'>;
@@ -7,6 +17,7 @@ export class FocusDB extends Dexie {
   habits!: EntityTable<Habit, 'id'>;
   habitLogs!: EntityTable<HabitLog, 'id'>;
   settings!: EntityTable<Settings, 'id'>;
+  focusSessions!: EntityTable<FocusSession, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'seq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -29,6 +40,21 @@ export class FocusDB extends Dexie {
         if (old) await tx.table('meta').put({ key: 'lastPulledAt:tasks', value: old.value });
       });
     this.version(3).stores({ settings: 'id' });
+    this.version(4)
+      .stores({ focusSessions: 'id, startedAt, status' })
+      .upgrade(async (tx) => {
+        // A settings row saved before the focus settings existed gets their defaults.
+        const { blockedSites, iosShortcutName, customFocusMin, customBreakMin } = DEFAULT_SETTINGS;
+        const defaults = { blockedSites, iosShortcutName, customFocusMin, customBreakMin };
+        await tx
+          .table<Record<string, unknown>, string>('settings')
+          .toCollection()
+          .modify((row) => {
+            for (const [k, v] of Object.entries(defaults)) {
+              if (row[k] === undefined) row[k] = Array.isArray(v) ? [...v] : v;
+            }
+          });
+      });
   }
 }
 

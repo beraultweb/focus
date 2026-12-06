@@ -87,6 +87,11 @@ export function toggleTask(id: string): Promise<void> {
   );
 }
 
+/** Marks a task done; one already done or dropped is left as it is. */
+export function completeTask(id: string): Promise<void> {
+  return update(id, (t) => (t.status === 'open' ? { status: 'done', doneAt: now() } : {}));
+}
+
 export function deleteTask(id: string): Promise<void> {
   return update(id, () => ({ deletedAt: now() }));
 }

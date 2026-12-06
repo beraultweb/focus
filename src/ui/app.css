@@ -421,3 +421,72 @@ select.app-input {
 .app-input-row > .en-iconbtn {
   flex: none;
 }
+/* Focus: choose the tasks and the durations, then the timer. */
+.app-focus {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+.app-focus-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.app-focus-task[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.app-focus-today {
+  text-align: center;
+}
+.app-focus-actions {
+  margin-top: var(--space-2);
+}
+/* The break counts down on the same ring, without pause or stop. */
+.app-focus-break .en-focus-ctrl {
+  display: none;
+}
+.app-focus-launch {
+  margin-top: var(--space-4);
+}
+.app-focus .en-seg button {
+  min-height: 44px;
+}
+/* Réglages > Focus */
+.app-focus-sites {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+.app-focus-sites .en-chip {
+  min-height: 44px;
+}
+.app-focus-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-height: 48px;
+}
+.app-focus-link > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-focus-code {
+  display: block;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--surface-200, var(--surface-100));
+  font-size: 14px;
+  line-height: 20px;
+  word-break: break-all;
+  user-select: all;
+}
+.app-focus-guides a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+.app-field .app-subhead {
+  margin: var(--space-2) 0 0;
+}

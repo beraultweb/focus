@@ -1,5 +1,6 @@
 // One run of send-reminders: for every user with a subscription, claim each due reminder in
 // reminder_log, then push it. Pure orchestration: storage and sending are passed in.
+import { dueFocusReminders } from './focusReminders.ts';
 import { dueReminders, type Reminder, type ReminderData } from './reminders.ts';
 
 export interface PushSub {
@@ -33,6 +34,7 @@ export interface PushSender {
 }
 
 export function payloadOf(r: Reminder): PushPayload {
+  if (r.kind === 'focus') return { title: r.title, body: r.body, tag: 'focus', url: '/?focus=1' };
   const url =
     r.kind === 'task' ? `/?task=${r.targetId}` : r.kind === 'habit' ? `/?habit=${r.targetId}` : '/';
   return { title: r.title, body: r.body, tag: r.targetId, url };
@@ -52,7 +54,11 @@ export async function runReminders(
     try {
       const { data, sentKeys, subs } = await store.loadUser(userId, now);
       let live = subs;
-      for (const r of dueReminders(now, data, sentKeys)) {
+      const due = [
+        ...dueFocusReminders(now, data.focus ?? null, sentKeys),
+        ...dueReminders(now, data, sentKeys),
+      ];
+      for (const r of due) {
         if (!live.length) break;
         if (!(await store.claim(userId, r))) continue;
         const payload = payloadOf(r);

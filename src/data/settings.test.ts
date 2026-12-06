@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto';
 import { renderHook, waitFor } from '@testing-library/react';
-import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/settings.ts';
+import { DEFAULT_BLOCKED_SITES } from '../../supabase/functions/_shared/focus.ts';
+import { DEFAULT_SETTINGS, settingsFromRow } from '../../supabase/functions/_shared/settings.ts';
 import { applyRemote } from '../sync/apply';
 import { db } from './db';
 import { fakeDevice } from '../push/fakeDevice';
@@ -28,6 +29,10 @@ test('settings default to 8 h, 13 h 30, 17 h 30, 18 h, 21 h, silence 22 h – 7 
     reviewTime: '21:00',
     quietStart: '22:00',
     quietEnd: '07:30',
+    blockedSites: [...DEFAULT_BLOCKED_SITES],
+    iosShortcutName: 'Focus',
+    customFocusMin: 40,
+    customBreakMin: 8,
   });
   expect(await getSettings()).toEqual(DEFAULT_SETTINGS);
 });
@@ -92,4 +97,45 @@ test('a computer never writes its time zone: reminders follow the iPhone', async
   });
   await syncTimezone();
   expect(await db.settings.count()).toBe(0);
+});
+
+test('focus settings come from the row', () => {
+  expect(
+    settingsFromRow({
+      blocked_sites: ['youtube.com'],
+      ios_shortcut_name: 'Travail',
+      custom_focus_min: 35,
+      custom_break_min: 0,
+    }),
+  ).toMatchObject({
+    blockedSites: ['youtube.com'],
+    iosShortcutName: 'Travail',
+    customFocusMin: 35,
+    customBreakMin: 0,
+  });
+});
+
+test('missing focus columns fall back to the defaults', () => {
+  expect(settingsFromRow({ blocked_sites: 'nope', custom_focus_min: '40' })).toMatchObject({
+    blockedSites: [...DEFAULT_BLOCKED_SITES],
+    iosShortcutName: 'Focus',
+    customFocusMin: 40,
+    customBreakMin: 8,
+  });
+});
+
+test('a row saved before the focus settings existed gets the focus defaults', async () => {
+  await updateSettings({ insistence: 'kick' });
+  const row = (await db.settings.toArray())[0] as unknown as Record<string, unknown>;
+  for (const k of ['blockedSites', 'iosShortcutName', 'customFocusMin', 'customBreakMin']) {
+    delete row[k];
+  }
+  await db.settings.put(row as never);
+  expect(await getSettings()).toMatchObject({
+    insistence: 'kick',
+    blockedSites: [...DEFAULT_BLOCKED_SITES],
+    iosShortcutName: 'Focus',
+    customFocusMin: 40,
+    customBreakMin: 8,
+  });
 });
