@@ -7,6 +7,7 @@ import { useOpenLinks } from '../push/openLinks';
 import type { Task } from '../data/types';
 import { IconButton, TabBar, type TabItem } from '../ui/encre';
 import { AddTaskSheet } from './AddTaskSheet';
+import { FocusScreen } from './FocusScreen';
 import { AddHabitSheet, HabitSheet } from './HabitSheet';
 import { HabitsScreen } from './HabitsScreen';
 import { RoutineSheet } from './RoutineSheet';
@@ -38,6 +39,15 @@ export function Shell() {
   const [habitId, setHabitId] = useState<string | null>(null);
   const [routineId, setRoutineId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  // The task to select when Focus opens from Today; a new value starts a fresh Focus screen.
+  const [focusFrom, setFocusFrom] = useState<{ taskId: string | null; n: number }>({
+    taskId: null,
+    n: 0,
+  });
+  const openFocus = (taskId?: string) => {
+    setFocusFrom((f) => ({ taskId: taskId ?? null, n: f.n + 1 }));
+    setTab('focus');
+  };
   const canAdd = tab === 'today' || tab === 'inbox' || tab === 'habits';
   /** A notification's task may not be on the device yet (today's occurrence, a pull in progress). */
   async function openLinkedTask(id: string) {
@@ -54,6 +64,7 @@ export function Shell() {
   useOpenLinks(
     (id) => void openLinkedTask(id),
     (id) => setHabitId(id),
+    () => openFocus(),
   );
 
   return (
@@ -73,7 +84,9 @@ export function Shell() {
           ) : null}
         </div>
       </div>
-      {tab === 'today' ? <TodayScreen onOpen={onOpen} onOpenHabit={setHabitId} /> : null}
+      {tab === 'today' ? (
+        <TodayScreen onOpen={onOpen} onOpenHabit={setHabitId} onFocus={openFocus} />
+      ) : null}
       {tab === 'inbox' ? <InboxScreen onOpen={onOpen} /> : null}
       {tab === 'habits' ? (
         <HabitsScreen
@@ -82,7 +95,8 @@ export function Shell() {
           onOpenRoutine={setRoutineId}
         />
       ) : null}
-      {!canAdd ? <p className="app-empty">Arrive bientôt.</p> : null}
+      {tab === 'focus' ? <FocusScreen key={focusFrom.n} preselect={focusFrom.taskId} /> : null}
+      {tab === 'review' ? <p className="app-empty">Arrive bientôt.</p> : null}
       <div className="app-tabbar">
         <TabBar items={TABS} active={tab} onChange={(id) => setTab(id as Tab)} />
       </div>
