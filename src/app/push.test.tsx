@@ -8,10 +8,13 @@ import { PushCard } from './PushCard';
 import { Shell } from './Shell';
 import { SettingsSheet } from './SettingsSheet';
 
+// What the next save of the subscription answers (null = saved).
+const upsertError = vi.hoisted(() => ({ current: null as { code: string } | null }));
+
 vi.mock('../auth/supabase', () => ({
   isConfigured: true,
   supabase: {
-    from: () => ({ upsert: async () => ({ error: null }) }),
+    from: () => ({ upsert: async () => ({ error: upsertError.current }) }),
     functions: { invoke: async () => ({ data: { sent: 1 }, error: null }) },
     auth: { signOut: async () => ({ error: null }) },
   },
@@ -25,6 +28,7 @@ beforeEach(async () => {
   await db.delete();
   await db.open();
   localStorage.clear();
+  upsertError.current = null;
   history.replaceState(null, '', '/');
   vi.stubEnv('VITE_VAPID_PUBLIC_KEY', 'BElmGWHZvZoMWiDdAjyc4kxzIUhqLQZNmL5DyQwZ8rUQ');
 });
@@ -105,4 +109,16 @@ test('reminders not set up on the server say so, instead of blaming the connecti
   await userEvent.click(await screen.findByRole('button', { name: 'Activer les rappels' }));
   expect(await screen.findByText(NOT_SET_UP)).toBeInTheDocument();
   expect(device.requestPermission).not.toHaveBeenCalled();
+});
+
+test('a subscription the server did not save keeps the card and its error', async () => {
+  upsertError.current = { code: 'PGRST205' };
+  const device = fakeDevice({ iphone: true, standalone: true });
+  render(<PushCard />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Activer les rappels' }));
+  // The card stays: without the server copy no reminder would ever arrive.
+  expect(await screen.findByText(NOT_SET_UP)).toBeInTheDocument();
+  await new Promise((r) => setTimeout(r, 50));
+  expect(screen.getByText(NOT_SET_UP)).toBeInTheDocument();
+  expect(device.unsubscribe).toHaveBeenCalled();
 });

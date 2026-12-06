@@ -58,7 +58,13 @@ export async function enablePush(): Promise<EnableResult> {
         userVisibleOnly: true,
         applicationServerKey: keyBytes(key),
       }));
-    await save(sub);
+    try {
+      await save(sub);
+    } catch (e) {
+      // Not saved online, no reminder would arrive: the iPhone must not look subscribed.
+      await sub.unsubscribe().catch(() => {});
+      throw e;
+    }
     return 'on';
   } catch (e) {
     if (e instanceof NotSetUp) return 'unconfigured';

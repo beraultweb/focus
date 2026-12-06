@@ -988,3 +988,44 @@ body {
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+
+/* Touch targets: small controls keep their look but take a 44 px tap on iPhone. */
+.en-iconbtn-sm,
+.en-check,
+.en-section-add,
+.en-quick-star {
+  position: relative;
+}
+.en-iconbtn-sm::after,
+.en-check::after,
+.en-section-add::after,
+.en-quick-star::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+.en-check::after {
+  inset: -7px;
+}
+.en-quick-star::after {
+  inset: -4px;
+}
+.en-btn,
+.en-section-toggle {
+  min-height: 44px;
+}
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+/* A long word with no space (a link, say) wraps instead of pushing the page sideways. */
+.en-prio-title,
+.en-habit-title,
+.en-coach-text,
+.en-review-title {
+  overflow-wrap: anywhere;
+}
+/* « demain avant 17 h 30 · 1 h 30 » goes on two lines rather than under the check. */
+.en-task-meta {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}

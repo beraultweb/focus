@@ -20,6 +20,51 @@ export function Sheet({
   const ref = useRef<HTMLDivElement>(null);
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
 
+  // The page behind stays still: on iPhone it would otherwise scroll and pan under the sheet.
+  // The installed app ignores overflow: hidden, so the body is also pinned where it was.
+  useEffect(() => {
+    const root = document.documentElement;
+    const body = document.body.style;
+    const before = {
+      overflow: root.style.overflow,
+      position: body.position,
+      top: body.top,
+      width: body.width,
+    };
+    const y = window.scrollY;
+    root.style.overflow = 'hidden';
+    body.position = 'fixed';
+    body.top = `-${y}px`;
+    body.width = '100%';
+    return () => {
+      root.style.overflow = before.overflow;
+      body.position = before.position;
+      body.top = before.top;
+      body.width = before.width;
+      if (y) window.scrollTo(0, y);
+    };
+  }, []);
+
+  // With the keyboard open, iOS keeps the full screen height: size the sheet to what is visible.
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const root = document.documentElement.style;
+    const update = () => {
+      root.setProperty('--vv-height', `${vv.height}px`);
+      root.setProperty('--vv-top', `${vv.offsetTop}px`);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      root.removeProperty('--vv-height');
+      root.removeProperty('--vv-top');
+    };
+  }, []);
+
   useEffect(() => {
     const node = ref.current!;
     if (!node.contains(document.activeElement)) node.focus();

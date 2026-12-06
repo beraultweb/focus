@@ -33,6 +33,21 @@ test('"Ce soir" plans the task tonight at 19 h', async () => {
   expect(within(list).getByText('Lire')).toBeInTheDocument();
 });
 
+test('a deadline can be given when the task is created', async () => {
+  render(<Shell />);
+  const sheet = await openAdd();
+  const field = within(sheet).getByLabelText('Échéance');
+  fireEvent.change(field, { target: { value: `${today()}T18:00` } });
+  await userEvent.type(
+    within(sheet).getByRole('textbox', { name: 'Nouvelle tâche' }),
+    'Rapport{Enter}',
+  );
+  await vi.waitFor(async () => expect(await byTitle('Rapport')).toBeTruthy());
+  expect((await byTitle('Rapport'))?.deadlineAt).toBe(new Date(`${today()}T18:00`).toISOString());
+  // The next task starts without it.
+  expect(field).toHaveValue('');
+});
+
 test('the star in quick add makes a priority, a fourth is refused', async () => {
   render(<Shell />);
   let sheet = await openAdd();
@@ -63,9 +78,9 @@ test('setting a deadline shows the tag on the card', async () => {
   const sheet = await screen.findByRole('dialog', { name: 'Rendre le rapport' });
   const prep = within(sheet).getByRole('checkbox', { name: 'À préparer la veille' });
   expect(prep).toBeDisabled();
-  fireEvent.change(within(sheet).getByLabelText('Échéance'), {
-    target: { value: `${today()}T14:00` },
-  });
+  const field = within(sheet).getByLabelText('Échéance');
+  fireEvent.change(field, { target: { value: `${today()}T14:00` } });
+  fireEvent.blur(field);
   await vi.waitFor(() => expect(prep).toBeEnabled());
   await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
   const list = await screen.findByRole('list', { name: 'À tout moment' });
@@ -112,4 +127,68 @@ test('Escape closes the sheet and focus returns to the task', async () => {
   await userEvent.keyboard('{Escape}');
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Lire' })).toHaveFocus();
+});
+
+test('an open sheet holds the page behind it still', async () => {
+  render(<Shell />);
+  const sheet = await openAdd();
+  expect(document.documentElement.style.overflow).toBe('hidden');
+  // iOS ignores overflow: hidden in the installed app; pinning the body is what holds it.
+  expect(document.body.style.position).toBe('fixed');
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
+  await vi.waitFor(() => expect(document.documentElement.style.overflow).toBe(''));
+  expect(document.body.style.position).toBe('');
+});
+
+test('with the keyboard open, the sheet fits the part of the screen above it', async () => {
+  const listeners: Record<string, () => void> = {};
+  const vv = {
+    height: 812,
+    offsetTop: 0,
+    addEventListener: (type: string, f: () => void) => (listeners[type] = f),
+    removeEventListener: vi.fn(),
+  };
+  Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true });
+  render(<Shell />);
+  const sheet = await openAdd();
+  const root = document.documentElement.style;
+  expect(root.getPropertyValue('--vv-height')).toBe('812px');
+  vv.height = 480;
+  vv.offsetTop = 120;
+  listeners.resize();
+  expect(root.getPropertyValue('--vv-height')).toBe('480px');
+  expect(root.getPropertyValue('--vv-top')).toBe('120px');
+  await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
+  await vi.waitFor(() => expect(root.getPropertyValue('--vv-height')).toBe(''));
+  Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true });
+});
+
+test('the deadline is saved when the field is left, and can be removed', async () => {
+  const t = await createTask({ title: 'Impôts', date: today() });
+  render(<Shell />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Impôts' }));
+  const sheet = await screen.findByRole('dialog', { name: 'Impôts' });
+  const field = within(sheet).getByLabelText('Échéance');
+  // Turning the iOS wheel goes through many values: none is saved until the field is left.
+  fireEvent.change(field, { target: { value: `${today()}T09:00` } });
+  await new Promise((r) => setTimeout(r, 50));
+  expect((await db.tasks.get(t.id))?.deadlineAt).toBeNull();
+  fireEvent.change(field, { target: { value: `${today()}T16:00` } });
+  fireEvent.blur(field);
+  await vi.waitFor(async () =>
+    expect((await db.tasks.get(t.id))?.deadlineAt).toBe(new Date(`${today()}T16:00`).toISOString()),
+  );
+  await userEvent.click(within(sheet).getByRole('button', { name: "Retirer l'échéance" }));
+  await vi.waitFor(async () => expect((await db.tasks.get(t.id))?.deadlineAt).toBeNull());
+  expect(field).toHaveValue('');
+});
+
+test('the deadline of a new task can be removed before adding it', async () => {
+  render(<Shell />);
+  const sheet = await openAdd();
+  const field = within(sheet).getByLabelText('Échéance');
+  fireEvent.change(field, { target: { value: `${today()}T18:00` } });
+  await userEvent.click(within(sheet).getByRole('button', { name: "Retirer l'échéance" }));
+  expect(field).toHaveValue('');
+  expect(within(sheet).queryByRole('button', { name: "Retirer l'échéance" })).toBeNull();
 });

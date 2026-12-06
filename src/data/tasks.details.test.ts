@@ -113,3 +113,41 @@ test('repeating tasks missed on past days are not listed as overdue', async () =
   await createTask({ title: 'Devis', date: yesterday });
   expect((await listOverdueTasks(day)).map((t) => t.title)).toEqual(['Devis']);
 });
+
+test('a deadline given at creation plans a task without a day for the deadline day', async () => {
+  const t = await createTask({ title: 'Rapport', date: null, deadlineAt: `${DAY}T17:00:00.000Z` });
+  expect(t.date).toBe(localDate(new Date(`${DAY}T17:00:00.000Z`)));
+});
+
+test('a star on a task without a day plans it for today', async () => {
+  const t = await createTask({ title: 'Appeler', date: null, isPriority: true });
+  expect(t).toMatchObject({ date: localDate(), isPriority: true });
+});
+
+test('a refused star leaves a task without a day in the inbox', async () => {
+  const today = localDate();
+  for (const n of [1, 2, 3]) await createTask({ title: `p${n}`, date: today, isPriority: true });
+  const t = await createTask({ title: 'Un jour', date: null, isPriority: true });
+  expect(t).toMatchObject({ date: null, isPriority: false });
+});
+
+test('upcoming keeps a passed deadline in view, leaves out overdue days and templates', async () => {
+  // DAY is the 5th. Deadline passed yesterday, task planned for later: still to do, shown.
+  const late = await createTask({ title: 'late', date: '2026-12-09' });
+  await updateTask(late.id, { deadlineAt: '2026-12-04T13:00:00.000Z' });
+  // Planned on a past day: already in « Pas encore fait », not twice.
+  const overdue = await createTask({ title: 'overdue', date: '2026-12-03' });
+  await updateTask(overdue.id, { deadlineAt: '2026-12-07T13:00:00.000Z' });
+  // A repeat template has no deadline of its own.
+  const tpl = await createTask({ title: 'tpl', date: '2026-12-08' });
+  await updateTask(tpl.id, { deadlineAt: '2026-12-08T13:00:00.000Z' });
+  await updateTask(tpl.id, { recurrence: { freq: 'weekly', days: [1] }, date: null });
+  expect((await listUpcomingTasks(DAY)).map((t) => t.title)).toEqual(['late']);
+});
+
+test('a task that starts repeating loses its deadline and « à préparer la veille »', async () => {
+  const t = await createTask({ title: 'Sport', date: DAY });
+  await updateTask(t.id, { deadlineAt: '2026-12-08T13:00:00.000Z', needsPrep: true });
+  await updateTask(t.id, { recurrence: { freq: 'weekly', days: [1, 3] }, date: null });
+  expect(await db.tasks.get(t.id)).toMatchObject({ deadlineAt: null, needsPrep: false });
+});

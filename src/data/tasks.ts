@@ -34,26 +34,36 @@ async function prioritiesOn(date: string, exceptId?: string): Promise<number> {
 }
 
 /**
- * Creates a task. A star asked for on a day that already has three priorities is not given:
- * callers compare task.isPriority with what they asked to tell the user.
+ * Creates a task. A task without a day goes on its deadline's day (spec §5.3). A star on a task
+ * without a day plans it for today. A star asked for on a day that already has three priorities
+ * is not given, and the task keeps the day it would have had: callers compare task.isPriority
+ * with what they asked to tell the user.
  */
 export async function createTask(input: {
   title: string;
   date: string | null;
   time?: string | null;
   isPriority?: boolean;
+  deadlineAt?: string | null;
 }): Promise<Task> {
   const ts = now();
-  const wantsStar = Boolean(input.isPriority && input.date);
-  const isPriority = wantsStar && (await prioritiesOn(input.date!)) < PRIORITY_MAX;
+  let date = input.date ?? (input.deadlineAt ? localDate(new Date(input.deadlineAt)) : null);
+  let isPriority = false;
+  if (input.isPriority) {
+    const starDay = date ?? localDate();
+    if ((await prioritiesOn(starDay)) < PRIORITY_MAX) {
+      date = starDay;
+      isPriority = true;
+    }
+  }
   const task: Task = {
     id: newId(),
     userId: null,
     title: input.title.trim().slice(0, TITLE_MAX),
     note: null,
-    date: input.date,
+    date,
     time: input.time ?? null,
-    deadlineAt: null,
+    deadlineAt: input.deadlineAt ?? null,
     needsPrep: false,
     isPriority,
     estimateMin: null,
@@ -102,7 +112,9 @@ export async function updateTask(id: string, patch: TaskPatch): Promise<void> {
     const next: Partial<Task> = { ...patch };
     if (patch.title !== undefined) next.title = patch.title.trim().slice(0, TITLE_MAX) || t.title;
     if (target !== t.date) next.date = target;
-    if (patch.deadlineAt === null) next.needsPrep = false;
+    // A template has no deadline of its own (the field is hidden for it).
+    if (patch.recurrence) next.deadlineAt = null;
+    if (patch.deadlineAt === null || patch.recurrence) next.needsPrep = false;
     if (dropStar) next.isPriority = false;
     return next;
   });
@@ -163,14 +175,17 @@ export async function listOverdueTasks(today: string): Promise<Task[]> {
   return rows.sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : byPosition(a, b)));
 }
 
-/** Open tasks with a deadline in the next 7 days that are not planned today (« À venir »). */
+/**
+ * « À venir » : open tasks with a deadline within 7 days, or already passed, that Today does not
+ * show elsewhere (planned today, or on a past day in « Pas encore fait »). Templates are left out.
+ */
 export async function listUpcomingTasks(today: string): Promise<Task[]> {
   const last = addDays(today, 7);
   const rows = await db.tasks
     .filter((t) => {
-      if (t.status !== 'open' || t.deletedAt || !t.deadlineAt || t.date === today) return false;
-      const day = localDate(new Date(t.deadlineAt));
-      return day >= today && day <= last;
+      if (t.status !== 'open' || t.deletedAt || !t.deadlineAt) return false;
+      if (t.recurrence !== null || (t.date !== null && t.date <= today)) return false;
+      return localDate(new Date(t.deadlineAt)) <= last;
     })
     .toArray();
   return rows.sort((a, b) => Date.parse(a.deadlineAt!) - Date.parse(b.deadlineAt!));
