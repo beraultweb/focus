@@ -5,6 +5,7 @@ import { updateSettings, useSettings } from '../data/settings';
 import type { ReminderSettings, TimeKey } from '../../supabase/functions/_shared/settings.ts';
 import { Button, SegmentedControl } from '../ui/encre';
 import { loadTheme, setTheme, type ThemePreference } from '../ui/theme';
+import { FocusSettings } from './FocusSettings';
 import { PushSetting } from './PushCard';
 import { Sheet } from './Sheet';
 
@@ -115,6 +116,8 @@ export function SettingsSheet({ onClose }: { onClose: () => void }) {
       </div>
 
       <RemindersSettings />
+
+      <FocusSettings />
 
       <div className="app-field">
         <span className="app-field-label">Compte</span>
