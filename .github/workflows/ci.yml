@@ -35,6 +35,8 @@ jobs:
       - name: Type-check the Edge Functions with Deno
         run: |
           for f in send-reminders push-test focus-status; do
+            # Supabase bundles each function with its own deno.json: without it, deploy fails.
+            test -f "supabase/functions/$f/deno.json" || { echo "missing $f/deno.json"; exit 1; }
             (cd "supabase/functions/$f" && deno check index.ts)
           done
 
