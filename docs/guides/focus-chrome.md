@@ -20,7 +20,7 @@ Pendant une session Focus, l'extension bloque tes sites de distraction dans Chro
 1. Dans l'app Focus : **Réglages** → **Focus** → **Relier un ordinateur**.
 2. Donne un nom (par exemple `MacBook`) → **Créer le code** → **Copier**.
 3. Clique sur l'icône **Focus** dans Chrome, colle le code, puis **Relier**.
-4. Chrome demande l'accès à `supabase.co` : accepte. C'est là que l'extension lit l'état de ta session, rien d'autre.
+4. Chrome demande à l'extension de « lire et modifier » les sites : accepte. Elle en a besoin pour lire l'état de ta session et pour remplacer un site bloqué par sa page « Tu es en session ». Elle n'envoie rien d'autre nulle part.
 5. Dans l'app, clique sur **J'ai collé le code**. Le code ne s'affiche qu'une fois : s'il est perdu, relie l'ordinateur à nouveau.
 
 C'est prêt : l'extension affiche « Relié ».

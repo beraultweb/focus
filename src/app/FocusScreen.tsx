@@ -27,6 +27,9 @@ const PRESETS = [
   { value: 'perso', label: 'Perso', focus: 0, rest: 0 },
 ];
 const LAST_PRESET = 'focus.lastPreset';
+const DISMISSED = 'focus.dismissed';
+/** How long after its break a finished session still offers another one. */
+const AGAIN_FOR_MS = 60 * 60_000;
 
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, Math.round(n)));
 const mss = (seconds: number) => {
@@ -60,6 +63,17 @@ function useSessionTasks(session: FocusSession | null): Task[] {
   return tasks ?? [];
 }
 
+/** The finished session to offer again: the latest one, done, its break over less than an hour ago. */
+function againOffer(sessions: FocusSession[], now: Date, dismissed: string | null) {
+  const latest = sessions
+    .filter((s) => !s.deletedAt)
+    .reduce<FocusSession | null>((a, s) => (!a || s.startedAt > a.startedAt ? s : a), null);
+  if (!latest || latest.status !== 'done' || latest.id === dismissed) return null;
+  const breakEnd = Date.parse(latest.endsAt) + latest.breakMin * 60_000;
+  const since = now.getTime() - breakEnd;
+  return since >= 0 && since < AGAIN_FOR_MS ? latest : null;
+}
+
 const taskLabel = (tasks: Task[]) =>
   tasks.length ? `${tasks[0].title}${tasks.length > 1 ? ` + ${tasks.length - 1}` : ''}` : 'Focus';
 
@@ -69,15 +83,14 @@ export function FocusScreen({ preselect }: { preselect: string | null }) {
   const current = sessions ? currentFocus(sessions, now) : null;
   useTicker(setNow, !!current);
   const settings = useSettings();
-  const [again, setAgain] = useState<FocusSession | null>(null);
-
-  // A session that ends while on screen offers another one; a stopped one goes back to the start.
-  const [shownId, setShownId] = useState<string | null>(null);
-  if ((current?.id ?? null) !== shownId) {
-    const ended = shownId && !current ? sessions?.find((s) => s.id === shownId) : undefined;
-    if (ended?.status === 'done') setAgain(ended);
-    setShownId(current?.id ?? null);
-  }
+  // « Terminer » on « Encore une session ? » is remembered, so the offer does not come back.
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem(DISMISSED));
+  const dismiss = (id: string) => {
+    localStorage.setItem(DISMISSED, id);
+    setDismissed(id);
+  };
+  // A finished session offers another one, from its break until an hour after; a stopped one doesn't.
+  const again = !current && sessions ? againOffer(sessions, now, dismissed) : null;
 
   const state = current ? focusState(current, now) : null;
   const phase = state?.phase;
@@ -89,12 +102,23 @@ export function FocusScreen({ preselect }: { preselect: string | null }) {
   const tasks = useSessionTasks(current ?? again);
 
   async function launch(input: { taskIds: string[]; plannedMin: number; breakMin: number }) {
-    setAgain(null);
     await startFocus(input, new Date());
     runShortcut(settings.iosShortcutName, input.plannedMin);
   }
 
-  if (current && state) {
+  const relaunch = (s: FocusSession) =>
+    void launch({ taskIds: s.taskIds, plannedMin: s.plannedMin, breakMin: s.breakMin });
+  const againActions = (s: FocusSession) => (
+    <div className="app-row app-focus-actions">
+      <Button variant="ghost" onClick={() => dismiss(s.id)}>
+        Terminer
+      </Button>
+      <Button onClick={() => relaunch(s)}>Relancer</Button>
+    </div>
+  );
+  const resting = current && current.status === 'done' && current.id === dismissed;
+
+  if (current && state && !resting) {
     const stop = async () => {
       await stopFocus(current.id, new Date());
       runShortcut(settings.iosShortcutName, 0);
@@ -138,7 +162,11 @@ export function FocusScreen({ preselect }: { preselect: string | null }) {
           sub={state.phase === 'break' ? 'Session terminée' : undefined}
         />
         {coach}
-        {state.needsOutcome ? <FocusOutcomeSheet key={current.id} session={current} /> : null}
+        {state.needsOutcome ? (
+          <FocusOutcomeSheet key={current.id} session={current} />
+        ) : current.status === 'done' ? (
+          againActions(current)
+        ) : null}
       </div>
     );
   }
@@ -148,22 +176,7 @@ export function FocusScreen({ preselect }: { preselect: string | null }) {
       <div className="app-focus">
         <p className="app-headline">Encore une session ?</p>
         <p className="app-muted">{taskLabel(tasks)}</p>
-        <div className="app-row app-focus-actions">
-          <Button variant="ghost" onClick={() => setAgain(null)}>
-            Terminer
-          </Button>
-          <Button
-            onClick={() =>
-              void launch({
-                taskIds: again.taskIds,
-                plannedMin: again.plannedMin,
-                breakMin: again.breakMin,
-              })
-            }
-          >
-            Relancer
-          </Button>
-        </div>
+        {againActions(again)}
       </div>
     );
   }

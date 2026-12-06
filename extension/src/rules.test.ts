@@ -50,3 +50,19 @@ test('a subdomain is allowed through its blocked site', () => {
   expect(matchingSite('x.com', sites)).toBe('x.com');
   expect(matchingSite('notyoutube.com', sites)).toBeNull();
 });
+
+test('without access to the sites, Chrome only lets a rule block, so the rule blocks', () => {
+  const [rule] = blockingRules(status(), [], NOW, null);
+  expect(rule.action).toEqual({ type: 'block' });
+  expect(rule.condition.requestDomains).toEqual(['youtube.com', 'reddit.com']);
+});
+
+test('a malformed site is left out instead of breaking every rule', () => {
+  const [rule] = blockingRules(
+    status({ blockedSites: ['youtube.com.', 'bad site', '-x.com', 'a..com', 'reddit.com'] }),
+    [],
+    NOW,
+    PAGE,
+  );
+  expect(rule.condition.requestDomains).toEqual(['reddit.com']);
+});

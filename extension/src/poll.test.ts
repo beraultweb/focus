@@ -40,6 +40,7 @@ test('the status is asked with the token header', async () => {
   expect(fetchFn).toHaveBeenCalledWith('https://abcd.supabase.co/functions/v1/focus-status', {
     headers: { 'x-focus-token': 'tok' },
     cache: 'no-store',
+    signal: expect.any(AbortSignal),
   });
   const refused = vi.fn(async () => new Response('{}', { status: 401 }));
   expect(await fetchStatus(link, refused)).toEqual({ ok: false, unauthorized: true });
@@ -47,4 +48,15 @@ test('the status is asked with the token header', async () => {
     throw new TypeError('Failed to fetch');
   });
   expect(await fetchStatus(link, down)).toEqual({ ok: false, unauthorized: false });
+});
+
+test('a status request that hangs gives up as a failure', async () => {
+  const fetchFn = vi.fn(
+    (_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) =>
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
+      ),
+  ) as unknown as typeof fetch;
+  const link = { projectUrl: 'https://abcd.supabase.co', token: 'tok' };
+  expect(await fetchStatus(link, fetchFn, 20)).toEqual({ ok: false, unauthorized: false });
 });

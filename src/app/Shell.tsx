@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
+import { focusState } from '../../supabase/functions/_shared/focus.ts';
 import { db } from '../data/db';
+import { currentFocus } from '../data/focus';
 import { ensureOccurrences } from '../data/recurrence';
 import { localDate } from '../lib/dates';
 import { useOpenLinks } from '../push/openLinks';
@@ -61,6 +63,18 @@ export function Shell() {
       await new Promise((r) => setTimeout(r, 500));
     }
   }
+  // A session whose focus time ended while the app was closed asks « Qu'as-tu accompli ? » at once.
+  useEffect(() => {
+    const check = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const now = new Date();
+      const current = currentFocus(await db.focusSessions.toArray(), now);
+      if (current && focusState(current, now).needsOutcome) setTab('focus');
+    };
+    void check();
+    document.addEventListener('visibilitychange', check);
+    return () => document.removeEventListener('visibilitychange', check);
+  }, []);
   useOpenLinks(
     (id) => void openLinkedTask(id),
     (id) => setHabitId(id),

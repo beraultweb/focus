@@ -28,9 +28,13 @@ $<HTMLFormElement>('link-form').addEventListener('submit', async (e) => {
     await render('Ce code ne ressemble pas à un code Focus. Copie-le à nouveau.');
     return;
   }
-  const granted = await chrome.permissions.request({ origins: [`${parsed.projectUrl}/*`] });
+  // Every site: to ask Focus about the session, and because Chrome only lets an extension send a
+  // page to its block page on sites it has access to.
+  const granted = await chrome.permissions.request({ origins: ['<all_urls>'] }).catch(() => false);
   if (!granted) {
-    await render("Sans cette autorisation, l'extension ne peut pas savoir quand tu es en session.");
+    await render(
+      "Sans cette autorisation, l'extension ne peut ni savoir quand tu es en session, ni bloquer tes sites.",
+    );
     return;
   }
   await chrome.storage.local.set({ link: parsed, status: null, allowed: null });

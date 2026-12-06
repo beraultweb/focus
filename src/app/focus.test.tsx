@@ -122,7 +122,9 @@ test('stopping on an iPhone turns the Concentration mode off', async () => {
   await screen.findByRole('timer');
   vi.setSystemTime(at(10, 7));
   await user.click(screen.getByRole('button', { name: 'Arrêter' }));
-  expect(open).toHaveBeenLastCalledWith('shortcuts://run-shortcut?name=Focus&input=text&text=0');
+  await vi.waitFor(() =>
+    expect(open).toHaveBeenLastCalledWith('shortcuts://run-shortcut?name=Focus&input=text&text=0'),
+  );
   expect(await screen.findByRole('button', { name: 'Lancer' })).toBeInTheDocument();
   expect(await session()).toMatchObject({ status: 'stopped', focusS: 420 });
 });
@@ -218,4 +220,52 @@ test("yesterday's unfinished tasks can be chosen too, after today's", async () =
         .map((b) => b.textContent),
     ).toEqual(['Dossier', 'Rapport']),
   );
+});
+
+async function doneSession(startH: number, startM: number) {
+  const t = await createTask({ title: 'Dossier', date: D, isPriority: true });
+  vi.setSystemTime(at(startH, startM));
+  const s = await startFocus({ taskIds: [t.id], plannedMin: 25, breakMin: 5 }, at(startH, startM));
+  await finishFocus(s.id, { doneTaskIds: [], note: null });
+  return s;
+}
+
+test('opening the app from « Pause finie » offers another session, and Terminer is remembered', async () => {
+  await doneSession(9, 30);
+  vi.setSystemTime(at(10, 2));
+  history.replaceState(null, '', '/?focus=1');
+  const { unmount } = render(<Shell />);
+  expect(await screen.findByText('Encore une session ?')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Terminer' }));
+  expect(await screen.findByRole('button', { name: 'Lancer' })).toBeInTheDocument();
+  unmount();
+  render(<Shell />);
+  await user.click(screen.getByRole('button', { name: 'Focus' }));
+  expect(await screen.findByRole('button', { name: 'Lancer' })).toBeInTheDocument();
+  expect(screen.queryByText('Encore une session ?')).toBeNull();
+});
+
+test('a session that ended long ago offers nothing', async () => {
+  await doneSession(7, 0);
+  vi.setSystemTime(at(10, 0));
+  await openFocusTab();
+  expect(screen.queryByText('Encore une session ?')).toBeNull();
+});
+
+test('during the break, Relancer starts the next session at once', async () => {
+  await doneSession(9, 33);
+  vi.setSystemTime(at(10, 0));
+  render(<Shell />);
+  await user.click(screen.getByRole('button', { name: 'Focus' }));
+  await user.click(await screen.findByRole('button', { name: 'Relancer' }));
+  expect(await screen.findByRole('button', { name: 'Pause' })).toBeInTheDocument();
+  const all = await db.focusSessions.orderBy('startedAt').toArray();
+  expect(all.map((s) => s.status)).toEqual(['done', 'running']);
+});
+
+test("the app opens on « Qu'as-tu accompli ? » when the focus time ended while it was closed", async () => {
+  const t = await createTask({ title: 'Dossier', date: D, isPriority: true });
+  await startFocus({ taskIds: [t.id], plannedMin: 25, breakMin: 5 }, at(9, 33));
+  render(<Shell />);
+  expect(await screen.findByRole('dialog', { name: "Qu'as-tu accompli ?" })).toBeInTheDocument();
 });

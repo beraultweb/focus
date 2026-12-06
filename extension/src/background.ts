@@ -9,23 +9,28 @@ const BLOCKED_PAGE = chrome.runtime.getURL('blocked.html');
 async function apply(): Promise<void> {
   const { status, allowed } = await load();
   const now = new Date();
+  const access = await chrome.permissions.contains({ origins: ['<all_urls>'] });
   const rules = blockingRules(
     status,
     allowedFor(status?.sessionId ?? null, allowed),
     now,
-    BLOCKED_PAGE,
+    access ? BLOCKED_PAGE : null,
   );
-  const existing = await chrome.declarativeNetRequest.getDynamicRules();
-  await chrome.declarativeNetRequest.updateDynamicRules({
-    removeRuleIds: existing.map((r) => r.id),
-    addRules: rules,
-  });
+  const removeRuleIds = (await chrome.declarativeNetRequest.getDynamicRules()).map((r) => r.id);
+  try {
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds, addRules: rules });
+  } catch {
+    // A rule Chrome refuses must not keep an old one blocking: clear it at least.
+    await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds });
+  }
   const end = status?.phaseEndsAt ? Date.parse(status.phaseEndsAt) : NaN;
   if (end > now.getTime()) await chrome.alarms.create('edge', { when: end + 1000 });
   else await chrome.alarms.clear('edge');
 }
 
 async function poll(): Promise<void> {
+  // First drop what has ended (after sleep or a restart), without waiting for the network.
+  await apply();
   const { link, status } = await load();
   if (!link) {
     await chrome.storage.local.set({ status: null });
