@@ -1,7 +1,7 @@
 {
   "name": "focus",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Personal productivity PWA: tasks, habits, focus mode and a coach that insists.",
   "license": "MIT",
   "type": "module",
