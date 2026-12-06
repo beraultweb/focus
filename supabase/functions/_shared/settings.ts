@@ -1,4 +1,6 @@
-// Reminder settings: one row per user in public.settings. Without a row, the defaults apply.
+// Reminder and focus settings: one row per user in public.settings. Without a row, the defaults apply.
+
+import { DEFAULT_BLOCKED_SITES } from './focus.ts';
 
 export type Insistence = 'gentle' | 'normal' | 'kick';
 
@@ -12,6 +14,10 @@ export interface ReminderSettings {
   reviewTime: string;
   quietStart: string;
   quietEnd: string;
+  blockedSites: string[]; // domains the Chrome extension blocks during a focus session
+  iosShortcutName: string; // the Shortcut the app runs on the iPhone
+  customFocusMin: number; // the « Perso » durations
+  customBreakMin: number;
 }
 
 export const DEFAULT_SETTINGS: ReminderSettings = {
@@ -24,9 +30,22 @@ export const DEFAULT_SETTINGS: ReminderSettings = {
   reviewTime: '21:00',
   quietStart: '22:00',
   quietEnd: '07:30',
+  blockedSites: [...DEFAULT_BLOCKED_SITES],
+  iosShortcutName: 'Focus',
+  customFocusMin: 40,
+  customBreakMin: 8,
 };
 
-const COLUMNS: Record<Exclude<keyof ReminderSettings, 'timezone' | 'insistence'>, string> = {
+export type TimeKey =
+  | 'morningTime'
+  | 'afternoonTime'
+  | 'lateAfternoonTime'
+  | 'prepTime'
+  | 'reviewTime'
+  | 'quietStart'
+  | 'quietEnd';
+
+const COLUMNS: Record<TimeKey, string> = {
   morningTime: 'morning_time',
   afternoonTime: 'afternoon_time',
   lateAfternoonTime: 'late_afternoon_time',
@@ -45,8 +64,16 @@ export function settingsFromRow(r: Record<string, unknown>): ReminderSettings {
   if (INSISTENCES.includes(r.insistence as Insistence)) s.insistence = r.insistence as Insistence;
   for (const [key, column] of Object.entries(COLUMNS)) {
     const v = r[column];
-    if (typeof v === 'string' && v.length >= 5) s[key as keyof typeof COLUMNS] = v.slice(0, 5);
+    if (typeof v === 'string' && v.length >= 5) s[key as TimeKey] = v.slice(0, 5);
   }
+  if (Array.isArray(r.blocked_sites) && r.blocked_sites.every((d) => typeof d === 'string')) {
+    s.blockedSites = [...r.blocked_sites];
+  }
+  if (typeof r.ios_shortcut_name === 'string' && r.ios_shortcut_name) {
+    s.iosShortcutName = r.ios_shortcut_name;
+  }
+  if (typeof r.custom_focus_min === 'number') s.customFocusMin = r.custom_focus_min;
+  if (typeof r.custom_break_min === 'number') s.customBreakMin = r.custom_break_min;
   return s;
 }
 

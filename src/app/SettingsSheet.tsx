@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { version } from '../../package.json';
 import { signOut } from '../auth/signOut';
 import { updateSettings, useSettings } from '../data/settings';
-import type { ReminderSettings } from '../../supabase/functions/_shared/settings.ts';
+import type { ReminderSettings, TimeKey } from '../../supabase/functions/_shared/settings.ts';
 import { Button, SegmentedControl } from '../ui/encre';
 import { loadTheme, setTheme, type ThemePreference } from '../ui/theme';
 import { PushSetting } from './PushCard';
@@ -19,8 +19,6 @@ const INSISTENCES = [
   { value: 'normal', label: 'Normal' },
   { value: 'kick', label: 'Coup de pied' },
 ];
-
-type TimeKey = Exclude<keyof ReminderSettings, 'timezone' | 'insistence'>;
 
 const HOURS: Array<{ key: TimeKey; label: string }> = [
   { key: 'morningTime', label: 'Matin' },
