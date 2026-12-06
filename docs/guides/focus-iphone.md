@@ -23,15 +23,14 @@ Le Raccourci reçoit un nombre de minutes : `25` lance 25 minutes, `0` arrête.
 1. Ouvre l'app **Raccourcis** → **+** (nouveau raccourci).
 2. Renomme-le `Focus` (touche le nom en haut). Le nom doit être le même que dans Focus → **Réglages** → **Focus** → **Nom du Raccourci**.
 3. Ajoute ces actions, dans cet ordre (tape leur nom dans la barre de recherche des actions) :
-   1. **Obtenir les nombres de l'entrée** → touche « Entrée » et choisis **Entrée du raccourci**.
-   2. **Si** → condition : **Nombres** · **est** · `0`.
-   3. Dans le **Si** : **Définir Concentration** → **Désactiver** · **Focus**.
-   4. Dans le **Sinon** :
-      - **Ajuster la date** → **Ajouter** · **Nombres** · **minutes** · à **Date actuelle**.
+   1. **Si** → touche la première case et choisis la variable **Entrée du raccourci** ; condition : **est** · `0`.
+   2. Dans le **Si** : **Définir Concentration** → **Désactiver** · **Focus**.
+   3. Dans le **Sinon** :
+      - **Ajuster la date** → **Ajouter** · **Entrée du raccourci** · **minutes** · à **Date actuelle**. iOS transforme tout seul le texte reçu (`25`) en nombre.
       - **Définir Concentration** → **Activer** · **Focus** · **Jusqu'à** · **Heure** → choisis **Date ajustée**.
       - **Lire la musique** → choisis ta playlist de travail (facultatif).
-   5. Laisse **Fin si** à la fin.
-4. Touche **ⓘ** en bas → active **Recevoir l'entrée de** et choisis **Texte**. Puis **OK**.
+   4. Laisse **Fin si** à la fin.
+4. Facultatif : dans les détails du raccourci (son nom en haut, ou **ⓘ**), **Types d'entrée** → garde seulement **Texte**. Si tu ne trouves pas ce réglage, passe : Focus envoie les minutes au Raccourci dans tous les cas.
 
 Pour tester : dans Focus, lance une session de 25 minutes. La première fois, iOS demande d'autoriser Focus à ouvrir Raccourcis : accepte. Le mode Concentration s'allume et la musique part. L'app Raccourcis s'ouvre un instant : reviens dans Focus.
 
