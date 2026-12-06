@@ -1,4 +1,5 @@
-import { CATALOG, coachOfMoment, coachText } from './coach.ts';
+import { CATALOG, coachOfMoment, coachText, focusCoach } from './coach.ts';
+import { focusState, type FocusSessionCore } from './focus.ts';
 import { plannedReminders, type CoachSituation } from './reminders.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
 import { zonedInstant } from './time.ts';
@@ -28,7 +29,24 @@ test('every situation has at least three variants and no "tu dois"', () => {
       if (!DEADLINE_SITUATIONS.includes(situation as CoachSituation)) {
         expect(v, situation).not.toContain('{deadline}');
       }
+      expect(v, situation).not.toMatch(/\p{Extended_Pictographic}/u);
     }
+  }
+});
+
+test('every focus situation has its words', () => {
+  for (const situation of [
+    'focusStart',
+    'focusHalf',
+    'focusLast',
+    'focusPaused',
+    'focusBreak',
+    'focusEnd',
+    'focusResume',
+    'focusBreakEnd',
+    'focusOutcome',
+  ] as CoachSituation[]) {
+    expect(CATALOG[situation]?.length, situation).toBeGreaterThanOrEqual(3);
   }
 });
 
@@ -132,5 +150,40 @@ describe('the message of the moment', () => {
 
   test('otherwise nothing', () => {
     expect(coachOfMoment(at('19:00'), s, { priorities: [], habits: [] })).toBeNull();
+  });
+});
+
+describe('the focus coach', () => {
+  const t = (hhmm: string) => new Date(`2026-12-07T${hhmm}:00Z`);
+  const session = (over: Partial<FocusSessionCore> = {}): FocusSessionCore => ({
+    id: 'f1',
+    taskIds: ['t1'],
+    plannedMin: 25,
+    breakMin: 5,
+    startedAt: t('10:00').toISOString(),
+    endsAt: t('10:25').toISOString(),
+    pausedAt: null,
+    focusS: 0,
+    status: 'running',
+    outcomeNote: null,
+    deletedAt: null,
+    ...over,
+  });
+  const say = (s: FocusSessionCore, now: Date) => focusCoach(focusState(s, now), s, now);
+
+  test('the focus coach follows the session', () => {
+    const s = session();
+    expect(CATALOG.focusStart).toContain(say(s, t('10:02')));
+    expect(CATALOG.focusHalf).toContain(say(s, t('10:13')));
+    expect(CATALOG.focusLast).toContain(say(s, t('10:21')));
+    expect(CATALOG.focusBreak).toContain(say(s, t('10:27')));
+    expect(CATALOG.focusOutcome).toContain(say(s, t('10:31')));
+    const paused = session({ status: 'paused', pausedAt: t('10:05').toISOString() });
+    expect(CATALOG.focusPaused).toContain(say(paused, t('10:06')));
+  });
+
+  test('a phase keeps the same words for the whole phase', () => {
+    const s = session();
+    expect(say(s, t('10:01'))).toBe(say(s, t('10:09')));
   });
 });

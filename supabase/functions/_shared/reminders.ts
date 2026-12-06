@@ -30,7 +30,17 @@ export type CoachSituation =
   | 'momentPriorityLate'
   | 'momentStreak'
   | 'momentMorning'
-  | 'momentBravo';
+  | 'momentBravo'
+  // Focus session: on the timer, then the notifications
+  | 'focusStart'
+  | 'focusHalf'
+  | 'focusLast'
+  | 'focusPaused'
+  | 'focusBreak'
+  | 'focusOutcome'
+  | 'focusEnd'
+  | 'focusResume'
+  | 'focusBreakEnd';
 
 export interface RTask {
   id: string;
