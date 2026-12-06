@@ -44,6 +44,7 @@ export default defineConfig({
       'scripts/**/*.test.ts',
       'supabase/tests/**/*.test.ts',
       'supabase/functions/_shared/**/*.test.ts',
+      'extension/src/**/*.test.ts',
     ],
     globals: true,
     env: { TZ: 'Europe/Paris' },

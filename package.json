@@ -15,11 +15,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.extension.json",
     "format": "prettier --write .",
     "tokens": "node --experimental-strip-types scripts/build-tokens.ts",
     "check:pwa": "node --experimental-strip-types scripts/check-pwa.ts",
-    "setup:push": "node --experimental-strip-types scripts/setup-push.ts"
+    "setup:push": "node --experimental-strip-types scripts/setup-push.ts",
+    "build:extension": "vite build -c vite.extension.config.ts && cd extension/dist && rm -f ../focus-extension.zip && zip -qr ../focus-extension.zip ."
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -37,6 +38,7 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.14",
+    "@types/chrome": "^0.3.10",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

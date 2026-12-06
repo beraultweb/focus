@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <title>Focus</title>
+    <link rel="stylesheet" href="./src/style.css" />
+    <style>
+      body {
+        width: 320px;
+      }
+      main {
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 18px;
+      }
+      form,
+      section {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+      }
+      label {
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--ink-muted);
+      }
+      #note:empty {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><span class="mark" aria-hidden="true"></span>Focus</header>
+      <form id="link-form" hidden>
+        <p class="muted">
+          Dans Focus : Réglages → Focus → Relier un ordinateur. Colle ici le code affiché.
+        </p>
+        <label for="code">Code de liaison</label>
+        <textarea id="code" spellcheck="false" autocomplete="off"></textarea>
+        <button class="primary" type="submit">Relier</button>
+      </form>
+      <section id="linked" hidden>
+        <p id="state"></p>
+        <button id="unlink" class="secondary" type="button">Délier cet ordinateur</button>
+      </section>
+      <p id="note" role="status"></p>
+    </main>
+    <script type="module" src="./src/popup.ts"></script>
+  </body>
+</html>

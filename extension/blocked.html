@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Focus · site bloqué</title>
+    <link rel="icon" href="/icons/icon-32.png" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <style>
+      main {
+        box-sizing: border-box;
+        min-height: 100vh;
+        max-width: 520px;
+        margin: 0 auto;
+        padding: 48px 24px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        gap: 20px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="mark" aria-hidden="true"></span>
+      <h1>Pas maintenant.</h1>
+      <p id="message">Tu es en session.</p>
+      <p class="muted"><span id="site"></span> est bloqué jusqu'à la fin de la session.</p>
+      <div class="actions">
+        <button id="back" class="primary" type="button">Retour au travail</button>
+        <button id="pass" class="secondary" type="button" disabled>
+          J'en ai besoin pour bosser
+        </button>
+      </div>
+    </main>
+    <script type="module" src="./src/blocked.ts"></script>
+  </body>
+</html>

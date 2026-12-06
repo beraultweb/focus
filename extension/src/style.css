@@ -1,0 +1,91 @@
+/* Encre colours and spacing, kept to what the two pages need. */
+:root {
+  color-scheme: light dark;
+  --surface-000: #f6f6f4;
+  --surface-100: #ffffff;
+  --surface-200: #ecece9;
+  --ink: #111111;
+  --ink-muted: #5c5c58;
+  --accent: #ff5a1f;
+  font-family:
+    'DM Sans',
+    system-ui,
+    -apple-system,
+    sans-serif;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--ink);
+  background: var(--surface-000);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --surface-000: #0f0f0e;
+    --surface-100: #1b1b19;
+    --surface-200: #2a2a27;
+    --ink: #f3f3f0;
+    --ink-muted: #a8a8a2;
+    --accent: #ff6a33;
+  }
+}
+body {
+  margin: 0;
+}
+h1 {
+  margin: 0;
+  font-size: 28px;
+  line-height: 34px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+p {
+  margin: 0;
+}
+.muted {
+  color: var(--ink-muted);
+}
+.mark {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+button {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.primary {
+  background: var(--ink);
+  color: var(--surface-000);
+}
+.secondary {
+  background: transparent;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 96px;
+  padding: 12px 16px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-200);
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  resize: vertical;
+}

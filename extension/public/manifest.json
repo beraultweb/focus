@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Focus",
+  "description": "Bloque tes sites de distraction pendant une session Focus.",
+  "version": "0.4.0",
+  "minimum_chrome_version": "120",
+  "permissions": ["declarativeNetRequest", "alarms", "storage"],
+  "optional_host_permissions": ["https://*.supabase.co/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  },
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "web_accessible_resources": [{ "resources": ["blocked.html"], "matches": ["<all_urls>"] }]
+}

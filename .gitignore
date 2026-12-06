@@ -10,3 +10,5 @@ coverage/
 dev-dist/
 .superpowers/
 *.tsbuildinfo
+extension/dist/
+extension/focus-extension.zip
