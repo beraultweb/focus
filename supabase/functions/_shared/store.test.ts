@@ -63,3 +63,42 @@ test('an occurrence moved off today hides its template', async () => {
   expect(today).not.toContain(moved);
   expect(today).not.toContain(inbox);
 });
+
+test('the current focus session is the latest started in the last day', async () => {
+  const now = new Date('2026-12-07T10:10:00Z');
+  const focusRow = (p: Row): Row => ({
+    user_id: U,
+    task_ids: ['t1'],
+    planned_min: 25,
+    break_min: 5,
+    paused_at: null,
+    focus_s: 0,
+    status: 'running',
+    outcome_note: null,
+    deleted_at: null,
+    ...p,
+  });
+  const db = fakeDb({
+    tasks: [taskRow({ id: 't1', title: 'Dossier', date: '2026-12-07' })],
+    focus_sessions: [
+      focusRow({ id: 'old', started_at: '2026-12-06T09:00:00Z', ends_at: '2026-12-06T09:25:00Z' }),
+      focusRow({ id: 'a', started_at: '2026-12-07T09:00:00Z', ends_at: '2026-12-07T09:25:00Z' }),
+      focusRow({ id: 'b', started_at: '2026-12-07T10:00:00Z', ends_at: '2026-12-07T10:25:00Z' }),
+      focusRow({
+        id: 'gone',
+        started_at: '2026-12-07T10:05:00Z',
+        ends_at: '2026-12-07T10:30:00Z',
+        deleted_at: '2026-12-07T10:06:00Z',
+      }),
+      focusRow({ id: 'other', user_id: 'u2', started_at: '2026-12-07T10:08:00Z', ends_at: 'x' }),
+    ],
+    push_subscriptions: [{ id: 's1', user_id: U, endpoint: 'e', p256dh: 'k', auth: 'a' }],
+  });
+  const { data } = await supabaseStore(db).loadUser(U, now);
+  expect(data.focus).toMatchObject({
+    session: { id: 'b', taskIds: ['t1'], endsAt: '2026-12-07T10:25:00Z', status: 'running' },
+    taskTitle: 'Dossier',
+  });
+  const empty = fakeDb({ push_subscriptions: [] });
+  expect((await supabaseStore(empty).loadUser(U, now)).data.focus).toBeNull();
+});

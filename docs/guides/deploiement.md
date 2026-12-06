@@ -230,3 +230,29 @@ Si l'iPhone affiche « Refusées » : **Réglages iOS → Notifications → Focu
 Dans Supabase : **Integrations → Cron → Jobs** → `send-reminders` → **History**. Une ligne par minute, en **succeeded**. Dans **Edge Functions → send-reminders → Invocations**, les appels répondent `200`.
 
 Test complet : crée une priorité avec une échéance dans l'heure. Les rappels arrivent ; touche la notification, l'app s'ouvre sur la tâche ; coche-la, plus rien n'arrive. Pendant tes heures de silence, rien n'arrive.
+
+## 10. Focus : sessions et extension Chrome
+
+À faire une fois, depuis le dossier du projet (`~/Documents/Claude/App`).
+
+**1. Mettre la base à jour** (tables des sessions et des ordinateurs reliés)
+
+```bash
+npx supabase db push --remote
+```
+
+**2. Déployer les deux fonctions**
+
+`send-reminders` envoie désormais aussi les notifications de fin de session. `focus-status` répond à l'extension Chrome : elle n'a pas de session Supabase, elle se présente avec son code, d'où `--no-verify-jwt`.
+
+```bash
+npx supabase functions deploy send-reminders --no-verify-jwt
+```
+
+```bash
+npx supabase functions deploy focus-status --no-verify-jwt
+```
+
+Chacune doit finir par `Deployed Functions …`. Aucun nouveau secret : `focus-status` utilise les variables que Supabase fournit à toutes les fonctions.
+
+**3. Sur l'iPhone et sur l'ordinateur** : suis [focus-iphone.md](focus-iphone.md) puis [focus-chrome.md](focus-chrome.md).
