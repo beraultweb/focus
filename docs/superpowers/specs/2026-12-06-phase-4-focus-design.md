@@ -15,7 +15,7 @@ La phase 4 lui donne un bouton « Lancer un focus » : un minuteur sur une tâch
 
 **Objectifs**
 
-- Session focus sur une ou plusieurs tâches du jour, durées 25/5, 50/10, 90/15 (spec §5.5).
+- Session focus sur une ou plusieurs tâches du jour, durées 25/5, 50/10, 90/15 (spec §5.5) **ou personnalisées** (demande d'Evan).
 - Session enregistrée et synchronisée : elle reprend si l'app est fermée, les autres appareils et l'extension la voient (spec §5.8).
 - Message du coach **sur le minuteur**, qui change pendant la session (demande d'Evan).
 - iPhone : l'app lance un Raccourci qui active un mode Concentration et **lance une playlist Apple Music** (demande d'Evan).
@@ -76,7 +76,7 @@ Arrêter à tout moment ──▶ fin (stopped)            « Encore une session
 
 - **Une seule session à la fois** : en lancer une arrête celle en cours (`stopped`). **[choix Claude]**
 - **Pause pendant le focus** : le minuteur s'arrête et le blocage Chrome est levé. Elle dure **au plus 5 minutes** ; ensuite la session repart toute seule (minuteur et blocage), même si aucun appareil n'est ouvert, et une notification prévient Evan. Plusieurs pauses sont permises, chacune de 5 minutes au plus. **[choix Claude : nombre de pauses non limité]**
-- **Pause entre deux sessions** (5, 10 ou 15 min selon la durée choisie) : libre, sans blocage. À sa fin, une notification et l'écran proposent « Encore une session ? » (mêmes tâches, même durée) ou « Terminer ».
+- **Pause entre deux sessions** (5, 10, 15 min ou la durée personnalisée) : libre, sans blocage. À sa fin, une notification et l'écran proposent « Encore une session ? » (mêmes tâches, même durée) ou « Terminer ».
 - **« Qu'as-tu accompli ? »** s'affiche dès que le temps de focus est écoulé, à la prochaine ouverture de l'app si elle était fermée, même si la pause entre sessions est déjà finie. Il liste les tâches de la session à cocher et une note libre ; « Valider » enregistre et passe à la pause entre sessions (ou à la fin si elle est déjà écoulée). On peut le passer.
 - **Arrêter** : la session finit tout de suite (`stopped`) ; le temps déjà fait compte. Sur iPhone, l'app relance le Raccourci avec l'entrée `0`, qui coupe le mode Concentration. **[choix Claude]**
 
@@ -87,8 +87,8 @@ Nouvelle table synchronisée **`focus_sessions`** (mêmes colonnes communes et m
 | Colonne | Type | Sens |
 |---|---|---|
 | `task_ids` | `uuid[]` | tâches de la session (au moins une) |
-| `planned_min` | `int` | 25, 50 ou 90 |
-| `break_min` | `int` | 5, 10 ou 15 |
+| `planned_min` | `int` | durée du focus, 5 à 180 |
+| `break_min` | `int` | durée de la pause entre sessions, 0 à 30 |
 | `started_at` | `timestamptz` | lancement |
 | `ends_at` | `timestamptz` | fin prévue du focus, **décalée à chaque reprise** de la durée de la pause |
 | `paused_at` | `timestamptz null` | début de la pause en cours, sinon null |
@@ -98,14 +98,16 @@ Nouvelle table synchronisée **`focus_sessions`** (mêmes colonnes communes et m
 
 **L'état réel se calcule à partir des heures**, jamais d'un minuteur : une fonction pure partagée `focusState(session, now)` (dans `supabase/functions/_shared/focus.ts`, utilisée par l'app, `focus-status` et `send-reminders`) renvoie la phase (`focus` · `paused` · `break` · `over`), l'heure de fin de la phase en cours et les secondes restantes. Une pause dont les 5 minutes sont écoulées est traitée comme une reprise : focus jusqu'à `ends_at + 5 min`. C'est ce qui garantit la reprise automatique sans appareil ouvert. Quand l'app voit ce cas, elle normalise la ligne (`status = running`, `paused_at = null`, `ends_at` décalé). **[choix Claude]**
 
-`settings` gagne deux colonnes (synchronisées, sans valeur secrète) :
+`settings` gagne quatre colonnes (synchronisées, sans valeur secrète) :
+
+- `custom_focus_min int` (défaut 40) et `custom_break_min int` (défaut 8) : la dernière durée personnalisée, retenue pour la fois suivante. **[choix Claude : valeurs par défaut]**
 
 - `blocked_sites text[]`, pré-remplie : `youtube.com, instagram.com, tiktok.com, x.com, twitter.com, reddit.com, facebook.com, netflix.com, twitch.tv`. Elle remplace `chrome_whitelist` de la spec (décision d'Evan : liste noire).
 - `ios_shortcut_name text`, défaut `Focus` (question de la spec §8 tranchée : défaut modifiable). **[choix Claude]**
 
 Nouvelle table **`extension_tokens`** (`id`, `user_id`, `token_hash` unique, `label`, `created_at`, `last_seen_at`), **une ligne par ordinateur relié** : Evan utilise Chrome sur un Mac et sur un PC Windows (spec §1), et les deux doivent pouvoir bloquer en même temps. Elle n'est **pas synchronisée** : l'app l'écrit et la lit en ligne, comme `push_subscriptions`. Garder l'empreinte hors de la ligne `settings` évite qu'un appareil à la copie périmée l'efface en enregistrant un réglage (la synchro de `settings` garde la ligne entière la plus récente). Le jeton lui-même n'est jamais stocké, seule son empreinte SHA-256. **[choix Claude]**
 
-`focus_presets` de la spec n'est pas créé : les trois durées sont fixes. **[choix Claude]**
+`focus_presets` de la spec n'est pas créé : trois durées fixes plus une personnalisée suffisent. **[choix Claude]**
 
 ### 5.3 Écran Focus (onglet existant, aujourd'hui « Arrive bientôt »)
 
@@ -114,12 +116,13 @@ Nouvelle table **`extension_tokens`** (`id`, `user_id`, `token_hash` unique, `la
  ─────────────                     ─────────────────────────────
  Sur quoi tu te concentres ?             Rapport de stage
  [★ Rapport] [ Banque ] [ Sport ]          ╭───────╮
- [ 25 / 5 | 50 / 10 | 90 / 15 ]            │ 18:42 │   ← FocusTimer (Encre)
+ [ 25/5 | 50/10 | 90/15 | Perso ]           │ 18:42 │   ← FocusTimer (Encre)
         [ Lancer ]                         ╰───────╯
  Aujourd'hui : 50 min de focus     « La moitié est faite. Continue. »
                                          [ Pause ]  [ Arrêter ]
 ```
 
+- **Durée** : `SegmentedControl` 25/5, 50/10, 90/15 et **Perso** (demande d'Evan). « Perso » affiche deux champs, focus (5 à 180 min) et pause (0 à 30 min), pré-remplis avec la dernière durée personnalisée, qui est retenue dans `settings`. Une pause de 0 passe directement à « Encore une session ? ». La durée choisie la dernière fois est présélectionnée. **[choix Claude : bornes et mémorisation]**
 - **Choix des tâches** : les tâches ouvertes du jour, priorités d'abord et présélectionnée la première priorité non faite ; sélection multiple ; au moins une. **[choix Claude]**
 - **Pendant** : composant `FocusTimer` d'Encre ; titre de la première tâche (« + 1 » s'il y en a plusieurs) ; message du coach dessous. En pause : minuteur figé et « Reprise dans 4:12 ». Pendant la pause entre sessions : même écran, ton calme, « Pause · 07:30 ».
 - **Temps de focus du jour** : somme du focus réellement fait (pauses exclues) des sessions commencées aujourd'hui (heure locale), y compris la session en cours. C'est la « stat » du critère de fin ; le bilan complet arrive en phase 5.
