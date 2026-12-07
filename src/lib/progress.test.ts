@@ -17,6 +17,7 @@ const task = (over: Partial<Task>): Task => ({
   position: 0,
   recurrence: null,
   templateId: null,
+  postponedCount: 0,
   createdAt: '',
   updatedAt: null,
   clientUpdatedAt: '',

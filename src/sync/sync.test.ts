@@ -12,7 +12,7 @@ import {
   type SyncBackend,
 } from './backend';
 import { fromRow, TABLES, toRow, type TaskRow } from './tables';
-import type { FocusSession, Settings } from '../data/types';
+import type { DayReview, FocusSession, Settings } from '../data/types';
 import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/settings.ts';
 import { applyRemote } from './apply';
 import { pullChanges } from './pull';
@@ -31,6 +31,7 @@ function fakeBackend() {
     habit_logs: new Map(),
     settings: new Map(),
     focus_sessions: new Map(),
+    day_reviews: new Map(),
   };
   let clock = Date.parse('2026-12-03T12:00:00Z');
   const stamp = () => new Date(clock++).toISOString();
@@ -78,6 +79,7 @@ function remoteRow(over: Partial<TaskRow>): TaskRow {
     deadline_at: null,
     needs_prep: false,
     is_priority: false,
+    postponed_count: 0,
     estimate_min: null,
     status: 'open',
     done_at: null,
@@ -444,4 +446,50 @@ test('upgrading to version 4 gives the stored settings the focus defaults', asyn
     customFocusMin: 40,
     customBreakMin: 8,
   });
+});
+
+test('day reviews and postponements round-trip', async () => {
+  const t = await createTask({ title: 'Reporté', date: '2026-12-08' });
+  const moved = { ...t, postponedCount: 2 };
+  expect(toRow(moved, USER).postponed_count).toBe(2);
+  expect(fromRow(toRow(moved, USER))).toEqual({ ...moved, userId: USER });
+  const r: DayReview = {
+    id: 'r1',
+    userId: USER,
+    date: '2026-12-07',
+    validatedAt: '2026-12-07T21:10:00.000Z',
+    plannedAt: null,
+    summary: {
+      percent: 60,
+      done: 3,
+      total: 5,
+      priorities: { done: 1, total: 2 },
+      focusMin: 75,
+      habits: { done: 1, total: 2 },
+    },
+    createdAt: '2026-12-07T21:10:00.000Z',
+    updatedAt: null,
+    clientUpdatedAt: '2026-12-07T21:10:00.000Z',
+    deletedAt: null,
+  };
+  const row = TABLES.day_reviews.toRow(r, USER);
+  expect(row).toMatchObject({ date: '2026-12-07', validated_at: r.validatedAt, planned_at: null });
+  expect(TABLES.day_reviews.fromRow({ ...row, updated_at: null })).toEqual(r);
+});
+
+test('upgrading to version 5 gives tasks a zero count', async () => {
+  db.close();
+  await Dexie.delete('focus');
+  const v4 = new Dexie('focus');
+  v4.version(1).stores({
+    tasks: 'id, date, status, updatedAt, deletedAt',
+    outbox: '++seq, rowId',
+    meta: 'key',
+  });
+  v4.version(4).stores({ focusSessions: 'id, startedAt, status' });
+  await v4.open();
+  await v4.table('tasks').put({ id: 't1', title: 'Ancienne', date: '2026-12-07' });
+  v4.close();
+  await db.open();
+  expect(await db.tasks.get('t1')).toMatchObject({ title: 'Ancienne', postponedCount: 0 });
 });

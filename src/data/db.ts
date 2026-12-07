@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/settings.ts';
 import type {
+  DayReview,
   FocusSession,
   Habit,
   HabitLog,
@@ -18,6 +19,7 @@ export class FocusDB extends Dexie {
   habitLogs!: EntityTable<HabitLog, 'id'>;
   settings!: EntityTable<Settings, 'id'>;
   focusSessions!: EntityTable<FocusSession, 'id'>;
+  dayReviews!: EntityTable<DayReview, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'seq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -53,6 +55,17 @@ export class FocusDB extends Dexie {
             for (const [k, v] of Object.entries(defaults)) {
               if (row[k] === undefined) row[k] = Array.isArray(v) ? [...v] : v;
             }
+          });
+      });
+    this.version(5)
+      .stores({ dayReviews: 'id, date' })
+      .upgrade(async (tx) => {
+        // Tasks stored before the evening review have never been postponed.
+        await tx
+          .table<Record<string, unknown>, string>('tasks')
+          .toCollection()
+          .modify((row) => {
+            if (row.postponedCount === undefined) row.postponedCount = 0;
           });
       });
   }
