@@ -10,13 +10,13 @@ Installable web app (PWA) for iPhone, iPad, Mac and Windows. **Offline-first**, 
 
 ## Roadmap
 
-| Phase         | Content                                                            | Status  |
-| ------------- | ------------------------------------------------------------------ | ------- |
-| 1. Foundation | PWA, e-mail code sign-in, offline-first sync, tasks                | Done    |
-| 2. Daily core | Today screen, 3 priorities, deadlines, inbox, habits and streaks   | Done    |
-| 3. Reminders  | Web Push, escalating reminders, quiet hours, rule-based coach      | Done    |
-| 4. Focus      | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension | Done    |
-| 5. Review     | Evening review, plan tomorrow, stats, optional AI coach            | Planned |
+| Phase         | Content                                                            | Status      |
+| ------------- | ------------------------------------------------------------------ | ----------- |
+| 1. Foundation | PWA, e-mail code sign-in, offline-first sync, tasks                | Done        |
+| 2. Daily core | Today screen, 3 priorities, deadlines, inbox, habits and streaks   | Done        |
+| 3. Reminders  | Web Push, escalating reminders, quiet hours, rule-based coach      | Done        |
+| 4. Focus      | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension | Done        |
+| 5. Review     | Evening review and planning, projects, weekly review               | In progress |
 
 Design: [docs/superpowers/specs](docs/superpowers/specs/2026-12-03-app-focus-design.md) · Plans: [docs/superpowers/plans](docs/superpowers/plans)
 
@@ -36,6 +36,7 @@ flowchart LR
 - Conflicts: **last write wins**, decided by a Postgres trigger on the time the change was made on the device. A stale offline edit can never overwrite a newer one.
 - Reminders: every minute, **pg_cron** calls a Supabase **Edge Function** that works out which reminders are due (deadline escalation, priorities, habits, quiet hours, in the user's time zone) and sends them by **Web Push** to the installed iPhone app. A log keyed per reminder makes each one go out at most once. The same rules, written once in TypeScript, also run in the app to show the next reminder and the coach's message.
 - Focus sessions: a session is a row synced like the rest, and its state (focus, pause, break) is worked out from its times, so every device agrees without talking to each other. On iPhone, launching a session runs a **Shortcut** that turns on a Concentration mode until the end. On a computer, a **Chrome extension** (Manifest V3) asks a small Edge Function every 30 seconds whether a session is on and blocks the distraction sites with `declarativeNetRequest`. It is linked with a one-time code; only the code's SHA-256 hash is stored.
+- Evening review: the **Bilan** tab sums up the day (percentage, priorities, focus time, habits), then asks for a decision on every open task (postpone, reschedule, drop) before the day can be validated; nothing moves on its own. A review day ends at 4 am, so a review after midnight still closes the evening. Then tomorrow gets planned. One evening notification, sent by the same cron as the reminders, unless the day is already reviewed. A review missed in the evening comes back the next morning as a banner on Today.
 - Security: Postgres **Row Level Security**, one user per project, sign-ups closed after the owner signs in.
 
 ## Stack

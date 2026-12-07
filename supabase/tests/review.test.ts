@@ -51,9 +51,7 @@ describe('review schema', () => {
     const db = await freshDb();
     await asUser(db, A);
     await upsertReview(db, { at: '2026-12-07T21:00:00Z' });
-    expect(await errorCode(upsertReview(db, { id: R2, at: '2026-12-07T21:02:00Z' }))).toBe(
-      '23505',
-    );
+    expect(await errorCode(upsertReview(db, { id: R2, at: '2026-12-07T21:02:00Z' }))).toBe('23505');
   });
 
   test('tasks count their postponements', async () => {
