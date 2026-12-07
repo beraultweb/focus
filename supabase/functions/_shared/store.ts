@@ -102,51 +102,58 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
       const today = zonedDate(now, settings.timezone);
       const yesterday = addDays(today, -1);
 
-      const [around, deadlines, templates, habits, routines, logs, sent, subs] = await Promise.all([
-        // Every row of these days, done or deleted too: a real occurrence hides its template.
-        db
-          .from('tasks')
-          .select(TASK_COLUMNS)
-          .eq('user_id', userId)
-          .gte('date', yesterday)
-          .lte('date', addDays(today, 1)),
-        db
-          .from('tasks')
-          .select(TASK_COLUMNS)
-          .eq('user_id', userId)
-          .eq('status', 'open')
-          .is('deleted_at', null)
-          .gte('deadline_at', new Date(now.getTime() - DAY).toISOString())
-          .lte('deadline_at', new Date(now.getTime() + 3 * DAY).toISOString()),
-        db
-          .from('tasks')
-          .select(TASK_COLUMNS)
-          .eq('user_id', userId)
-          .not('recurrence', 'is', null)
-          .is('date', null)
-          .is('deleted_at', null),
-        db
-          .from('habits')
-          .select('id, name, days, reminder_time, routine_id, archived, deleted_at')
-          .eq('user_id', userId)
-          .is('deleted_at', null),
-        db
-          .from('routines')
-          .select('id, name, reminder_time, deleted_at')
-          .eq('user_id', userId)
-          .is('deleted_at', null),
-        db
-          .from('habit_logs')
-          .select('habit_id, date, deleted_at')
-          .eq('user_id', userId)
-          .gte('date', yesterday),
-        db
-          .from('reminder_log')
-          .select('key')
-          .eq('user_id', userId)
-          .gte('sent_at', new Date(now.getTime() - 2 * DAY).toISOString()),
-        db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', userId),
-      ]);
+      const [around, deadlines, templates, habits, routines, logs, sent, subs, reviews] =
+        await Promise.all([
+          // Every row of these days, done or deleted too: a real occurrence hides its template.
+          db
+            .from('tasks')
+            .select(TASK_COLUMNS)
+            .eq('user_id', userId)
+            .gte('date', yesterday)
+            .lte('date', addDays(today, 1)),
+          db
+            .from('tasks')
+            .select(TASK_COLUMNS)
+            .eq('user_id', userId)
+            .eq('status', 'open')
+            .is('deleted_at', null)
+            .gte('deadline_at', new Date(now.getTime() - DAY).toISOString())
+            .lte('deadline_at', new Date(now.getTime() + 3 * DAY).toISOString()),
+          db
+            .from('tasks')
+            .select(TASK_COLUMNS)
+            .eq('user_id', userId)
+            .not('recurrence', 'is', null)
+            .is('date', null)
+            .is('deleted_at', null),
+          db
+            .from('habits')
+            .select('id, name, days, reminder_time, routine_id, archived, deleted_at')
+            .eq('user_id', userId)
+            .is('deleted_at', null),
+          db
+            .from('routines')
+            .select('id, name, reminder_time, deleted_at')
+            .eq('user_id', userId)
+            .is('deleted_at', null),
+          db
+            .from('habit_logs')
+            .select('habit_id, date, deleted_at')
+            .eq('user_id', userId)
+            .gte('date', yesterday),
+          db
+            .from('reminder_log')
+            .select('key')
+            .eq('user_id', userId)
+            .gte('sent_at', new Date(now.getTime() - 2 * DAY).toISOString()),
+          db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', userId),
+          db
+            .from('day_reviews')
+            .select('date')
+            .eq('user_id', userId)
+            .is('deleted_at', null)
+            .gte('date', yesterday),
+        ]);
 
       // An occurrence moved to another day or to the inbox keeps its id: load it wherever it is,
       // or the template would bring back a reminder for today.
@@ -178,6 +185,7 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
         data: {
           settings,
           focus,
+          reviewed: (check(reviews) as Row[]).map((r) => r.date as string),
           tasks: [...tasks.values()],
           habits: (check(habits) as Row[]).map((r): RHabit => ({
             id: r.id as string,

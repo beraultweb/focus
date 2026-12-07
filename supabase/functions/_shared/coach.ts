@@ -158,6 +158,36 @@ export const CATALOG: Record<CoachSituation, readonly string[]> = {
     "Fin de la pause. On s'y remet ?",
     'Pause finie. Choisis la suite et relance-toi.',
   ],
+  reviewEvening: [
+    'Deux minutes pour faire le point sur ta journée ?',
+    'La journée se termine. Regarde ce que tu as fait et décide du reste.',
+    "C'est l'heure du bilan. Ferme ta journée proprement.",
+  ],
+  reviewHigh: [
+    'Belle journée. Tu as tenu ce que tu avais prévu.',
+    "Presque tout est fait. C'est comme ça qu'on avance.",
+    'Journée solide. Garde ce rythme demain.',
+  ],
+  reviewMid: [
+    'Une bonne partie est faite. Décide du reste sans culpabiliser.',
+    "Pas tout, mais l'essentiel avance. On ajuste pour demain.",
+    'Journée correcte. Choisis honnêtement ce qui passe à demain.',
+  ],
+  reviewLow: [
+    'Journée difficile. Ça arrive : allège demain plutôt que de tout reporter.',
+    "Peu de choses cochées aujourd'hui. Qu'est-ce qui a bloqué ? Demain, commence petit.",
+    "Ce n'était pas ta journée. Garde l'essentiel pour demain et laisse tomber le reste.",
+  ],
+  reviewEmpty: [
+    "Rien n'était prévu aujourd'hui. Prépare demain pour bien démarrer.",
+    'Journée sans tâche prévue. Profites-en pour planifier la suite.',
+    'Rien à trier ce soir. Pense à demain.',
+  ],
+  reviewPlanned: [
+    'Demain est prêt. Tu peux décrocher.',
+    "C'est planifié. Tu sais par quoi commencer demain.",
+    'Ta journée de demain est en place. Bonne soirée.',
+  ],
 };
 
 /** FNV-1a: a small stable hash, so the same seed always picks the same words. */
@@ -245,4 +275,17 @@ export function focusCoach(state: FocusState, s: FocusSessionCore, now: Date): s
   else if (state.phase === 'break') situation = 'focusBreak';
   else situation = 'focusOutcome';
   return coachText(situation, `${s.id}:${situation}`, 0);
+}
+
+/** The coach's words at the top of the review: by the share of the day that got done. */
+export function reviewCoach(percent: number | null, seed: string): string {
+  const situation: CoachSituation =
+    percent === null
+      ? 'reviewEmpty'
+      : percent >= 80
+        ? 'reviewHigh'
+        : percent < 40
+          ? 'reviewLow'
+          : 'reviewMid';
+  return coachText(situation, seed, 0);
 }

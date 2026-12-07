@@ -35,6 +35,9 @@ export interface PushSender {
 
 export function payloadOf(r: Reminder): PushPayload {
   if (r.kind === 'focus') return { title: r.title, body: r.body, tag: 'focus', url: '/?focus=1' };
+  if (r.kind === 'review') {
+    return { title: 'Bilan du soir', body: r.body, tag: 'review', url: '/?review=1' };
+  }
   const url =
     r.kind === 'task' ? `/?task=${r.targetId}` : r.kind === 'habit' ? `/?habit=${r.targetId}` : '/';
   return { title: r.title, body: r.body, tag: r.targetId, url };

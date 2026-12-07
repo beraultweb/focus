@@ -3,6 +3,7 @@ import {
   dueReminders,
   nextReminder,
   plannedReminders,
+  reviewReminder,
   type RHabit,
   type RLog,
   type RRoutine,
@@ -324,4 +325,39 @@ test('an evening deadline gets a last call before the quiet hours', () => {
   expect(steps('22:00').map(([step]) => step)).toEqual(['s1', 's2', 's3', 'sq']);
   // Before the quiet hours, nothing changes.
   expect(steps('20:00').map(([step]) => step)).toEqual(['s1', 's2', 's3', 's4']);
+});
+
+describe('the evening review', () => {
+  const review = (rs: Reminder[]) => rs.filter((r) => r.kind === 'review');
+
+  test('the evening review is planned at the review time', () => {
+    const r = reviewReminder(D, data([]));
+    expect(r).toMatchObject({
+      kind: 'review',
+      targetId: '',
+      step: 'evening',
+      key: `review::${D}:evening`,
+      title: 'Bilan du soir',
+      situation: 'reviewEvening',
+    });
+    expect(r!.at.toISOString()).toBe('2026-12-07T20:00:00.000Z');
+    expect(plannedReminders(D, data([])).some((x) => x.kind === 'review')).toBe(false);
+  });
+
+  test('no evening review once the day is validated', () => {
+    expect(reviewReminder(D, data([], { reviewed: [D] }))).toBeNull();
+    expect(review(dueReminders(at(D, '21:03'), data([], { reviewed: [D] }), new Set()))).toEqual(
+      [],
+    );
+  });
+
+  test('no evening review in quiet hours', () => {
+    expect(reviewReminder(D, data([], { s: { reviewTime: '22:30' } }))).toBeNull();
+  });
+
+  test('the review reminder is due once', () => {
+    const now = at(D, '21:03');
+    expect(review(dueReminders(now, data([]), new Set()))).toHaveLength(1);
+    expect(review(dueReminders(now, data([]), new Set([`review::${D}:evening`])))).toEqual([]);
+  });
 });

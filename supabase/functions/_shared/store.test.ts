@@ -102,3 +102,18 @@ test('the current focus session is the latest started in the last day', async ()
   const empty = fakeDb({ push_subscriptions: [] });
   expect((await supabaseStore(empty).loadUser(U, now)).data.focus).toBeNull();
 });
+
+test('loadUser returns the validated review days', async () => {
+  const now = zonedInstant(D, '21:00', 'Europe/Paris');
+  const db = fakeDb({
+    day_reviews: [
+      { user_id: U, date: '2026-12-06', deleted_at: null },
+      { user_id: U, date: '2026-12-05', deleted_at: null },
+      { user_id: U, date: D, deleted_at: '2026-12-07T19:00:00Z' },
+      { user_id: 'u2', date: D, deleted_at: null },
+    ],
+    push_subscriptions: [],
+  });
+  const { data } = await supabaseStore(db).loadUser(U, now);
+  expect(data.reviewed).toEqual(['2026-12-06']);
+});

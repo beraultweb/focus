@@ -41,7 +41,14 @@ export type CoachSituation =
   | 'focusOutcome'
   | 'focusEnd'
   | 'focusResume'
-  | 'focusBreakEnd';
+  | 'focusBreakEnd'
+  // Evening review: the notification, then the words on the review screen
+  | 'reviewEvening'
+  | 'reviewHigh'
+  | 'reviewMid'
+  | 'reviewLow'
+  | 'reviewEmpty'
+  | 'reviewPlanned';
 
 export interface RTask {
   id: string;
@@ -89,11 +96,13 @@ export interface ReminderData {
   logs: RLog[];
   /** The current focus session, if any, with its first task's title. */
   focus?: { session: FocusSessionCore; taskTitle: string | null } | null;
+  /** Days (YYYY-MM-DD) whose evening review is validated: no review notification for them. */
+  reviewed?: string[];
 }
 
 export interface Reminder {
   key: string; // kind:targetId:day:step, unique per user in reminder_log
-  kind: 'task' | 'habit' | 'routine' | 'focus';
+  kind: 'task' | 'habit' | 'routine' | 'focus' | 'review';
   targetId: string;
   step: string;
   nth: number; // rank in the target's series that day, to vary the coach's words
@@ -315,12 +324,36 @@ export function plannedReminders(day: string, data: ReminderData): Reminder[] {
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
 
+/** The evening review notification of a day: once, at the review time, unless the day is
+ * already reviewed or the review time falls in the quiet hours. */
+export function reviewReminder(day: string, data: ReminderData): Reminder | null {
+  const s = data.settings;
+  if (data.reviewed?.includes(day)) return null;
+  const at = zonedInstant(day, s.reviewTime, s.timezone);
+  if (zonedDate(at, s.timezone) !== day || isQuiet(zonedTime(at, s.timezone), s)) return null;
+  return {
+    key: `review::${day}:evening`,
+    kind: 'review',
+    targetId: '',
+    step: 'evening',
+    nth: 0,
+    at,
+    title: 'Bilan du soir',
+    situation: 'reviewEvening',
+    deadline: null,
+    body: coachText('reviewEvening', `review:${day}`, 0),
+  };
+}
+
 /** Reminders whose time came less than 10 minutes ago and that were not sent yet. */
 export function dueReminders(now: Date, data: ReminderData, sentKeys: Set<string>): Reminder[] {
   const today = zonedDate(now, data.settings.timezone);
   const t = now.getTime();
   return [addDays(today, -1), today]
-    .flatMap((day) => plannedReminders(day, data))
+    .flatMap((day) => {
+      const review = reviewReminder(day, data);
+      return review ? [...plannedReminders(day, data), review] : plannedReminders(day, data);
+    })
     .filter((r) => r.at.getTime() <= t && t < r.at.getTime() + CATCH_UP_MS && !sentKeys.has(r.key));
 }
 
