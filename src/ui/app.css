@@ -538,3 +538,24 @@ select.app-input {
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
 }
+.app-plan-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--surface-000);
+  box-shadow: var(--shadow-card);
+}
+.app-plan-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+.app-plan-star[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}

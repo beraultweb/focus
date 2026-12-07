@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { reviewCoach } from '../../supabase/functions/_shared/coach.ts';
+import { coachText, reviewCoach } from '../../supabase/functions/_shared/coach.ts';
 import {
   loadMoved,
   postponeTask,
@@ -12,9 +12,10 @@ import { dropTask, useUndecided } from '../data/tasks';
 import type { ReviewSummary, Task } from '../data/types';
 import { addDays, localDate } from '../lib/dates';
 import { formatDayTitle, formatDuration } from '../lib/format';
-import { pickReviewDay, reviewDay } from '../lib/review';
+import { pickReviewDay, postponeDate, reviewDay } from '../lib/review';
 import { useNow } from '../lib/useToday';
 import { Button, CoachMessage, DayProgress, ReviewItem } from '../ui/encre';
+import { PlanTomorrow } from './PlanTomorrow';
 import { RescheduleSheet } from './RescheduleSheet';
 import { Section } from './Section';
 
@@ -69,6 +70,8 @@ function DayReviewView({
   const title = `${late ? "Bilan d'hier" : 'Bilan'} · ${lowerFirst(formatDayTitle(day))}`;
   const shownSummary = review?.summary ?? summary;
   const n = undecided.length;
+  const next = postponeDate(day, today);
+  if (review && !review.plannedAt) return <PlanTomorrow day={day} tomorrow={next} />;
   const leaves = (t: Task) => {
     if (t.date !== day || moved.some((m) => m.id === t.id)) return;
     const next = [...moved, { ...t, status: 'open' as const }];
@@ -80,9 +83,11 @@ function DayReviewView({
       <div className="en-screen-day app-review-head">
         <h1>{title}</h1>
       </div>
-      <ReviewTop summary={shownSummary} day={day} />
+      <ReviewTop summary={shownSummary} day={day} planned={Boolean(review)} />
       {review ? (
-        <p className="app-review-done">Bilan validé</p>
+        <p className="app-review-done">
+          {`${next === today ? "Aujourd'hui" : 'Demain'} est prêt.`}
+        </p>
       ) : (
         <>
           {n ? (
@@ -136,7 +141,15 @@ function DayReviewView({
   );
 }
 
-function ReviewTop({ summary, day }: { summary: ReviewSummary; day: string }) {
+function ReviewTop({
+  summary,
+  day,
+  planned,
+}: {
+  summary: ReviewSummary;
+  day: string;
+  planned: boolean;
+}) {
   const { priorities, habits, focusMin } = summary;
   return (
     <>
@@ -144,7 +157,9 @@ function ReviewTop({ summary, day }: { summary: ReviewSummary; day: string }) {
       <p className="app-review-stats">
         {`Priorités ${priorities.done}/${priorities.total} · Focus ${formatDuration(focusMin)} · Habitudes ${habits.done}/${habits.total}`}
       </p>
-      <CoachMessage from="Coach">{reviewCoach(summary.percent, day)}</CoachMessage>
+      <CoachMessage from="Coach">
+        {planned ? coachText('reviewPlanned', day, 0) : reviewCoach(summary.percent, day)}
+      </CoachMessage>
     </>
   );
 }
