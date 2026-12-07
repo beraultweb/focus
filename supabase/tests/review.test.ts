@@ -47,6 +47,31 @@ describe('review schema', () => {
     expect(rows[0].planned_at.toISOString()).toBe('2026-12-07T21:05:00.000Z');
   });
 
+  test('a second validation from another device never rewrites the first', async () => {
+    const db = await freshDb();
+    await asUser(db, A);
+    const validate = (at: string, percent: number, planned: string | null) =>
+      db.query(
+        `insert into public.day_reviews
+           (id, user_id, date, validated_at, planned_at, summary, client_updated_at)
+         values ($1, auth.uid(), '2026-12-07', $2, $3, $4, $2)
+         on conflict (id) do update set validated_at = excluded.validated_at,
+           planned_at = excluded.planned_at, summary = excluded.summary,
+           client_updated_at = excluded.client_updated_at`,
+        [R1, at, planned, JSON.stringify({ percent })],
+      );
+    await validate('2026-12-07T21:00:00Z', 50, '2026-12-07T21:05:00Z');
+    await validate('2026-12-07T21:30:00Z', 90, null);
+    const { rows } = await db.query<{
+      validated_at: Date;
+      planned_at: Date | null;
+      summary: { percent: number };
+    }>('select validated_at, planned_at, summary from public.day_reviews');
+    expect(rows[0].summary.percent).toBe(50);
+    expect(rows[0].validated_at.toISOString()).toBe('2026-12-07T21:00:00.000Z');
+    expect(rows[0].planned_at?.toISOString()).toBe('2026-12-07T21:05:00.000Z');
+  });
+
   test('one review per day', async () => {
     const db = await freshDb();
     await asUser(db, A);

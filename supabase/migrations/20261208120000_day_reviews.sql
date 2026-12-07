@@ -20,6 +20,27 @@ create table public.day_reviews (
 
 create index day_reviews_user_updated_idx on public.day_reviews (user_id, updated_at);
 
+-- A validated review is never rewritten: when a second device validates the same day (same
+-- id, synced later), the first validation and summary stay, and a plan already made stays.
+-- Runs before day_reviews_lww (triggers fire in name order).
+create function public.day_reviews_keep_first() returns trigger
+  language plpgsql
+  security invoker
+  set search_path = ''
+  as $$
+begin
+  if old.deleted_at is null and new.deleted_at is null then
+    new.validated_at := old.validated_at;
+    new.summary := old.summary;
+    new.planned_at := coalesce(old.planned_at, new.planned_at);
+  end if;
+  return new;
+end;
+$$;
+
+create trigger day_reviews_keep_first before update on public.day_reviews
+  for each row execute function public.day_reviews_keep_first();
+
 create trigger day_reviews_lww before insert or update on public.day_reviews
   for each row execute function public.lww();
 

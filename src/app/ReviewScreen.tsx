@@ -46,6 +46,10 @@ export function ReviewScreen() {
       day={shown}
       late={shown < current}
       onValidated={() => setJustValidated(shown)}
+      onShowToday={() => {
+        setJustValidated(null);
+        setHeldYesterday(null);
+      }}
     />
   );
 }
@@ -54,10 +58,13 @@ function DayReviewView({
   day,
   late,
   onValidated,
+  onShowToday,
 }: {
   day: string;
   late: boolean;
   onValidated: () => void;
+  /** After a late review: go on to the current day's review. */
+  onShowToday: () => void;
 }) {
   const review = useReview(day);
   // The day's tasks sent elsewhere in this review: still « not done » in its summary.
@@ -71,7 +78,14 @@ function DayReviewView({
   const shownSummary = review?.summary ?? summary;
   const n = undecided.length;
   const next = postponeDate(day, today);
-  if (review && !review.plannedAt) return <PlanTomorrow day={day} tomorrow={next} />;
+  const todayLink = late ? (
+    <Button variant="secondary" block onClick={onShowToday}>
+      Faire le bilan du jour
+    </Button>
+  ) : null;
+  if (review && !review.plannedAt) {
+    return <PlanTomorrow day={day} tomorrow={next} after={todayLink} />;
+  }
   const leaves = (t: Task) => {
     if (t.date !== day || moved.some((m) => m.id === t.id)) return;
     const next = [...moved, { ...t, status: 'open' as const }];
@@ -88,7 +102,9 @@ function DayReviewView({
         <p className="app-review-done">
           {`${next === today ? "Aujourd'hui" : 'Demain'} est prêt.`}
         </p>
-      ) : (
+      ) : null}
+      {review && todayLink ? <div className="app-review-validate">{todayLink}</div> : null}
+      {!review ? (
         <>
           {n ? (
             <Section label="À décider" count={n} tone="accent">
@@ -127,7 +143,7 @@ function DayReviewView({
             {n ? <p className="app-muted">{`Encore ${n} à décider`}</p> : null}
           </div>
         </>
-      )}
+      ) : null}
       {rescheduling ? (
         <RescheduleSheet
           task={rescheduling}

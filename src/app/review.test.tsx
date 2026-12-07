@@ -192,3 +192,20 @@ test('a notification link opens the Bilan', async () => {
   ).toBeInTheDocument();
   expect(location.search).toBe('');
 });
+
+test("after yesterday's review, today's review is one tap away", async () => {
+  await createTask({ title: 'Du 7', date: D });
+  await createTask({ title: 'Du 8', date: '2026-12-08' });
+  vi.setSystemTime(new Date(2026, 11, 8, 21, 0));
+  await openReview();
+  await screen.findByRole('heading', { name: "Bilan d'hier · lundi 7 décembre" });
+  await user.click(within(await ask('Du 7')).getByRole('button', { name: /Abandonner/ }));
+  const validate = screen.getByRole('button', { name: 'Valider le bilan' });
+  await vi.waitFor(() => expect(validate).toBeEnabled());
+  await user.click(validate);
+  await user.click(await screen.findByRole('button', { name: 'Faire le bilan du jour' }));
+  expect(
+    await screen.findByRole('heading', { name: 'Bilan · mardi 8 décembre' }),
+  ).toBeInTheDocument();
+  expect(await ask('Du 8')).toBeInTheDocument();
+});

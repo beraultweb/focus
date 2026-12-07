@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import { useDayHabits } from '../data/habits';
@@ -51,7 +52,16 @@ function PlanRow({ task }: { task: Task }) {
  * « Planifier demain », after the review of `day` is validated: priorities, tasks, the inbox,
  * deadlines and habits of `tomorrow` (today when yesterday's review is done in the morning).
  */
-export function PlanTomorrow({ day, tomorrow }: { day: string; tomorrow: string }) {
+export function PlanTomorrow({
+  day,
+  tomorrow,
+  after,
+}: {
+  day: string;
+  tomorrow: string;
+  /** Shown under « C'est prêt » (the way on to today's review after a late one). */
+  after?: ReactNode;
+}) {
   const isToday = tomorrow === localDate();
   const word = isToday ? "Aujourd'hui" : 'Demain';
   const all = useDayTasks(tomorrow);
@@ -143,6 +153,7 @@ export function PlanTomorrow({ day, tomorrow }: { day: string; tomorrow: string 
         <Button block size="lg" onClick={() => void markPlanned(day)}>
           C'est prêt
         </Button>
+        {after}
       </div>
     </>
   );
