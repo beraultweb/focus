@@ -18,14 +18,14 @@ const today = () => localDate();
 test('an open task from yesterday waits on Today', async () => {
   await createTask({ title: 'Envoyer le devis', date: addDays(today(), -1) });
   render(<Shell />);
-  const ask = await screen.findByRole('group', { name: 'Que faire de « Envoyer le devis » ?' });
-  expect(screen.getByRole('button', { name: /Pas encore fait/ })).toBeInTheDocument();
-  await userEvent.click(within(ask).getByRole('button', { name: /Reporter/ }));
-  const list = await screen.findByRole('list', { name: 'À tout moment' });
-  expect(await within(list).findByText('Envoyer le devis')).toBeInTheDocument();
-  await vi.waitFor(() =>
-    expect(screen.queryByRole('button', { name: /Pas encore fait/ })).not.toBeInTheDocument(),
-  );
+  const banner = await screen.findByRole('button', {
+    name: "Bilan d'hier à terminer · 1 tâche à décider",
+  });
+  expect(screen.queryByRole('button', { name: /Pas encore fait/ })).not.toBeInTheDocument();
+  await userEvent.click(banner);
+  expect(
+    await screen.findByRole('group', { name: 'Que faire de « Envoyer le devis » ?' }),
+  ).toBeInTheDocument();
 });
 
 test('three priorities fill the cards and a fourth is refused with a coach message', async () => {

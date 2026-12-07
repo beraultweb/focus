@@ -1,13 +1,14 @@
 import { useEffect, useEffectEvent } from 'react';
 
 /**
- * Opens what a notification points to: `?task=<id>`, `?habit=<id>` or `?focus=1` in the address
+ * Opens what a notification points to: `?task=<id>`, `?habit=<id>`, `?focus=1` or `?review=1` in the address
  * at start (the app was closed), or an `open` message from the service worker (the app was open).
  */
 export function useOpenLinks(
   onTask: (id: string) => void,
   onHabit: (id: string) => void,
   onFocus: () => void = () => {},
+  onReview: () => void = () => {},
 ): void {
   const open = useEffectEvent((search: string) => {
     const params = new URLSearchParams(search);
@@ -16,15 +17,17 @@ export function useOpenLinks(
     if (task) onTask(task);
     else if (habit) onHabit(habit);
     else if (params.has('focus')) onFocus();
+    else if (params.has('review')) onReview();
   });
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    if (params.has('task') || params.has('habit') || params.has('focus')) {
+    if (['task', 'habit', 'focus', 'review'].some((k) => params.has(k))) {
       open(location.search);
       params.delete('task');
       params.delete('habit');
       params.delete('focus');
+      params.delete('review');
       const rest = params.toString();
       history.replaceState(
         null,

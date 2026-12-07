@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { v5 as uuidv5 } from 'uuid';
+import { addDays } from '../lib/dates';
 import { postponeDate, reviewSummary } from '../lib/review';
 import { db } from './db';
 import { focusMinutesOn } from './focus';
 import { listDayHabits } from './habits';
 import { listDayTasks, moveTask } from './tasks';
-import type { DayReview, ReviewSummary } from './types';
+import type { DayReview, ReviewSummary, Task } from './types';
 import { patchRow, saveRow } from './write';
 
 const REVIEW_NAMESPACE = '3d9a6c1e-5b7f-4a28-9e0d-8c2f4b6a1e53';
@@ -37,6 +38,31 @@ export async function rescheduleTask(id: string, date: string | null): Promise<v
   return moveTask(id, date, { postponed: later });
 }
 
+const movedKey = (date: string) => `focus.reviewMoved:${date}`;
+
+/**
+ * The day's tasks sent to another day during its review, kept on this device until the review
+ * is validated: they still count as planned and not done that day.
+ */
+export function loadMoved(date: string): Task[] {
+  try {
+    const raw = localStorage.getItem(movedKey(date));
+    return raw ? (JSON.parse(raw) as Task[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveMoved(date: string, tasks: Task[]): void {
+  localStorage.setItem(movedKey(date), JSON.stringify(tasks));
+  // Forget the lists of days more than a week old that were never validated.
+  const oldest = movedKey(addDays(date, -7));
+  for (let i = localStorage.length - 1; i >= 0; i--) {
+    const k = localStorage.key(i);
+    if (k?.startsWith('focus.reviewMoved:') && k < oldest) localStorage.removeItem(k);
+  }
+}
+
 /** Closes a day. A review already validated is never rewritten. */
 export async function validateReview(date: string, summary: ReviewSummary): Promise<void> {
   if (await findReview(date)) return;
@@ -56,6 +82,7 @@ export async function validateReview(date: string, summary: ReviewSummary): Prom
     deletedAt: null,
   };
   await saveRow('day_reviews', review);
+  localStorage.removeItem(movedKey(date));
 }
 
 /** Notes that the next day was planned after the review (once). */
@@ -71,15 +98,20 @@ export function useReview(date: string): DayReview | null | undefined {
   return useLiveQuery(async () => (await findReview(date)) ?? null, [date]);
 }
 
-/** The live summary of a day, as it would be validated now. */
-export function useDaySummary(date: string): ReviewSummary | undefined {
+/**
+ * The live summary of a day, as it would be validated now. `moved` are the day's tasks sent
+ * to another day during the review: they still count as planned and not done that day.
+ */
+export function useDaySummary(date: string, moved: Task[] = []): ReviewSummary | undefined {
   return useLiveQuery(async () => {
-    const [tasks, groups, sessions] = await Promise.all([
+    const [onDay, groups, sessions] = await Promise.all([
       listDayTasks(date),
       listDayHabits(date),
       db.focusSessions.toArray(),
     ]);
+    const ids = new Set(onDay.map((t) => t.id));
+    const tasks = [...onDay, ...moved.filter((t) => !ids.has(t.id))];
     const habits = groups.flatMap((g) => g.habits);
     return reviewSummary(tasks, habits, focusMinutesOn(date, sessions, new Date()));
-  }, [date]);
+  }, [date, moved]);
 }
