@@ -15,6 +15,7 @@ import { HabitsScreen } from './HabitsScreen';
 import { RoutineSheet } from './RoutineSheet';
 import { SettingsSheet } from './SettingsSheet';
 import { InboxScreen } from './InboxScreen';
+import { ReviewScreen } from './ReviewScreen';
 import { SyncBadge } from './SyncBadge';
 import { TaskSheet } from './TaskSheet';
 import { TodayScreen } from './TodayScreen';
@@ -79,6 +80,7 @@ export function Shell() {
     (id) => void openLinkedTask(id),
     (id) => setHabitId(id),
     () => openFocus(),
+    () => setTab('review'),
   );
 
   return (
@@ -99,7 +101,12 @@ export function Shell() {
         </div>
       </div>
       {tab === 'today' ? (
-        <TodayScreen onOpen={onOpen} onOpenHabit={setHabitId} onFocus={openFocus} />
+        <TodayScreen
+          onOpen={onOpen}
+          onOpenHabit={setHabitId}
+          onFocus={openFocus}
+          onReview={() => setTab('review')}
+        />
       ) : null}
       {tab === 'inbox' ? <InboxScreen onOpen={onOpen} /> : null}
       {tab === 'habits' ? (
@@ -110,7 +117,7 @@ export function Shell() {
         />
       ) : null}
       {tab === 'focus' ? <FocusScreen key={focusFrom.n} preselect={focusFrom.taskId} /> : null}
-      {tab === 'review' ? <p className="app-empty">Arrive bientôt.</p> : null}
+      {tab === 'review' ? <ReviewScreen /> : null}
       <div className="app-tabbar">
         <TabBar items={TABS} active={tab} onChange={(id) => setTab(id as Tab)} />
       </div>

@@ -256,3 +256,25 @@ npx supabase functions deploy focus-status --no-verify-jwt
 Chacune doit finir par `Deployed Functions …`. Aucun nouveau secret : `focus-status` utilise les variables que Supabase fournit à toutes les fonctions.
 
 **3. Sur l'iPhone et sur l'ordinateur** : suis [focus-iphone.md](focus-iphone.md) puis [focus-chrome.md](focus-chrome.md).
+
+## 11. Bilan du soir
+
+À faire une fois, depuis le dossier du projet (`~/Documents/Claude/App`), **avant** de fusionner la version 0.5.0 (sinon les tâches attendent la nouvelle colonne pour se synchroniser).
+
+**1. Mettre la base à jour** (table des bilans, compteur de reports sur les tâches)
+
+```bash
+npx supabase db push --remote
+```
+
+**2. Redéployer la fonction des rappels**
+
+`send-reminders` envoie désormais aussi la notification « Bilan du soir », une fois par jour à l'heure du bilan (21 h par défaut, réglable dans **Réglages** → **Rappels** → **Bilan du soir**), sauf si le bilan du jour est déjà validé ou si l'heure tombe dans tes heures de silence.
+
+```bash
+npx supabase functions deploy send-reminders --no-verify-jwt
+```
+
+Elle doit finir par `Deployed Functions …`. Aucun nouveau secret.
+
+**3. Vérifier** : le soir, touche la notification (ou ouvre l'onglet **Bilan**), décide de chaque tâche non faite, valide, puis prépare demain. Le lendemain matin, si tu n'as pas fait le bilan, un bandeau « Bilan d'hier à terminer » t'attend sur **Aujourd'hui**.

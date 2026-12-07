@@ -72,6 +72,7 @@ export async function createTask(input: {
     position: nextPosition(),
     recurrence: null,
     templateId: null,
+    postponedCount: 0,
     createdAt: ts,
     updatedAt: null,
     clientUpdatedAt: ts,
@@ -157,27 +158,40 @@ export function dropTask(id: string): Promise<void> {
   return update(id, () => ({ status: 'dropped' }));
 }
 
-/** Plans a task on another day (null = inbox). */
-export async function moveTask(id: string, date: string | null): Promise<void> {
+/** Plans a task on another day (null = inbox); `postponed` counts it as pushed back once. */
+export async function moveTask(
+  id: string,
+  date: string | null,
+  opts: { postponed?: boolean } = {},
+): Promise<void> {
   const before = await db.tasks.get(id);
   if (!before) return;
   const dropStar = await losesStar(before, date);
-  return update(id, () => (dropStar ? { date, isPriority: false } : { date }));
+  return update(id, (t) => ({
+    date,
+    ...(dropStar ? { isPriority: false } : {}),
+    ...(opts.postponed ? { postponedCount: (t.postponedCount ?? 0) + 1 } : {}),
+  }));
 }
 
 const byPosition = (a: Task, b: Task) => a.position - b.position;
 
 /**
- * Open tasks of past days: they wait for a decision, never move on their own. A repeating
- * task's missed days are left out: it comes back by itself, today's copy is the one to do.
+ * « À décider » in the evening review: open tasks planned up to that day, oldest first. They
+ * never move on their own. A repeating task's copies are left out: it comes back by itself.
  */
-export async function listOverdueTasks(today: string): Promise<Task[]> {
+export async function listUndecided(day: string): Promise<Task[]> {
   const rows = await db.tasks
     .where('date')
-    .below(today)
+    .belowOrEqual(day)
     .filter((t) => t.status === 'open' && !t.deletedAt && t.templateId === null)
     .toArray();
   return rows.sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : byPosition(a, b)));
+}
+
+/** Open tasks of past days, waiting for a decision. */
+export function listOverdueTasks(today: string): Promise<Task[]> {
+  return listUndecided(addDays(today, -1));
 }
 
 /**
@@ -226,6 +240,10 @@ export function useDayTasks(date: string): Task[] | undefined {
 
 export function useInboxTasks(): Task[] | undefined {
   return useLiveQuery(() => listInboxTasks(), []);
+}
+
+export function useUndecided(day: string): Task[] | undefined {
+  return useLiveQuery(() => listUndecided(day), [day]);
 }
 
 export function useOverdueTasks(today: string): Task[] | undefined {

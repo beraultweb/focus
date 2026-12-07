@@ -84,7 +84,7 @@ test('Today shows one coach message, the refused priority first', async () => {
   vi.setSystemTime(at('09:00'));
   await createTask({ title: 'Dossier', date: D, isPriority: true });
   const { container } = render(
-    <TodayScreen onOpen={() => {}} onOpenHabit={() => {}} onFocus={() => {}} />,
+    <TodayScreen onOpen={() => {}} onOpenHabit={() => {}} onFocus={() => {}} onReview={() => {}} />,
   );
   await screen.findByText('Dossier');
   await vi.waitFor(() => expect(container.querySelectorAll('.en-coach')).toHaveLength(1));

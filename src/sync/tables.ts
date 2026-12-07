@@ -1,10 +1,12 @@
 import type { Table } from 'dexie';
 import { db } from '../data/db';
 import type {
+  DayReview,
   FocusSession,
   Habit,
   HabitLog,
   Recurrence,
+  ReviewSummary,
   Routine,
   Settings,
   Synced,
@@ -39,6 +41,7 @@ export interface TaskRow extends Row {
   position: number;
   recurrence: Recurrence | null;
   template_id: string | null;
+  postponed_count: number;
 }
 
 /** Postgres sends time as 'HH:MM:SS'; the app keeps 'HH:MM'. */
@@ -82,6 +85,7 @@ export function toRow(t: Task, userId: string): TaskRow {
     position: t.position,
     recurrence: t.recurrence,
     template_id: t.templateId,
+    postponed_count: t.postponedCount,
   };
 }
 
@@ -101,6 +105,7 @@ export function fromRow(r: TaskRow): Task {
     position: r.position,
     recurrence: r.recurrence,
     templateId: r.template_id,
+    postponedCount: r.postponed_count ?? 0,
   };
 }
 
@@ -222,6 +227,26 @@ export const TABLES: Record<SyncedTable, TableSpec> = {
       outcomeNote: (r.outcome_note as string | null) ?? null,
     }),
   },
+  day_reviews: {
+    local: () => db.dayReviews as unknown as Table<Synced, string>,
+    toRow: (row, u) => {
+      const d = row as DayReview;
+      return {
+        ...common(d, u),
+        date: d.date,
+        validated_at: d.validatedAt,
+        planned_at: d.plannedAt,
+        summary: d.summary,
+      };
+    },
+    fromRow: (r): DayReview => ({
+      ...fromCommon(r),
+      date: r.date as string,
+      validatedAt: r.validated_at as string,
+      plannedAt: (r.planned_at as string | null) ?? null,
+      summary: r.summary as ReviewSummary,
+    }),
+  },
 };
 
 /** Pull order: parents before children, so a log never arrives before its habit. */
@@ -232,4 +257,5 @@ export const TABLE_ORDER: SyncedTable[] = [
   'habit_logs',
   'tasks',
   'focus_sessions',
+  'day_reviews',
 ];

@@ -1,4 +1,4 @@
-import { CATALOG, coachOfMoment, coachText, focusCoach } from './coach.ts';
+import { CATALOG, coachOfMoment, coachText, focusCoach, reviewCoach } from './coach.ts';
 import { focusState, type FocusSessionCore } from './focus.ts';
 import { plannedReminders, type CoachSituation } from './reminders.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
@@ -48,6 +48,25 @@ test('every focus situation has its words', () => {
   ] as CoachSituation[]) {
     expect(CATALOG[situation]?.length, situation).toBeGreaterThanOrEqual(3);
   }
+});
+
+test('every review situation has its words', () => {
+  for (const situation of [
+    'reviewHigh',
+    'reviewMid',
+    'reviewLow',
+    'reviewEmpty',
+    'reviewPlanned',
+    'reviewEvening',
+  ] as CoachSituation[]) {
+    expect(CATALOG[situation]?.length, situation).toBeGreaterThanOrEqual(3);
+  }
+  expect(CATALOG.reviewHigh).toContain(reviewCoach(85, 'd'));
+  expect(CATALOG.reviewHigh).toContain(reviewCoach(80, 'd'));
+  expect(CATALOG.reviewLow).toContain(reviewCoach(39, 'd'));
+  expect(CATALOG.reviewMid).toContain(reviewCoach(60, 'd'));
+  expect(CATALOG.reviewMid).toContain(reviewCoach(40, 'd'));
+  expect(CATALOG.reviewEmpty).toContain(reviewCoach(null, 'd'));
 });
 
 test('two steps in a row never get the same text', () => {

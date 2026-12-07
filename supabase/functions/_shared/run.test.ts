@@ -173,3 +173,24 @@ test('focus reminders go out with the focus payload', async () => {
   expect([...log][0]).toMatch(/^A\|focus:f1:end:/);
   expect(sent[0].payload).toMatchObject({ title: 'Focus', tag: 'focus', url: '/?focus=1' });
 });
+
+test('a review reminder opens the Bilan', () => {
+  const r: Reminder = {
+    key: `review::${D}:evening`,
+    kind: 'review',
+    targetId: '',
+    step: 'evening',
+    nth: 0,
+    at: NOW,
+    title: 'Bilan du soir',
+    situation: 'reviewEvening',
+    deadline: null,
+    body: 'Deux minutes pour faire le point ?',
+  };
+  expect(payloadOf(r)).toEqual({
+    title: 'Bilan du soir',
+    body: 'Deux minutes pour faire le point ?',
+    tag: 'review',
+    url: '/?review=1',
+  });
+});

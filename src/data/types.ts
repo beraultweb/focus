@@ -11,7 +11,7 @@ export interface Recurrence {
 
 /** The tables the sync engine keeps in step with Supabase (server names). */
 export type SyncedTable =
-  'tasks' | 'routines' | 'habits' | 'habit_logs' | 'settings' | 'focus_sessions';
+  'tasks' | 'routines' | 'habits' | 'habit_logs' | 'settings' | 'focus_sessions' | 'day_reviews';
 
 /** Columns every synced row has. */
 export interface Synced {
@@ -38,6 +38,8 @@ export interface Task extends Synced {
   position: number;
   recurrence: Recurrence | null;
   templateId: string | null;
+  /** How many times the task was pushed to a later day or back to the inbox. */
+  postponedCount: number;
 }
 
 export interface Routine extends Synced {
@@ -67,6 +69,25 @@ export interface Settings extends Synced, ReminderSettings {}
 
 /** A focus session as stored on the device. Mirrors public.focus_sessions in camelCase. */
 export interface FocusSession extends Synced, FocusSessionCore {}
+
+/** What a day looked like when its review was validated. */
+export interface ReviewSummary {
+  /** Done over planned, rounded; null when nothing was planned. */
+  percent: number | null;
+  done: number;
+  total: number;
+  priorities: { done: number; total: number };
+  focusMin: number;
+  habits: { done: number; total: number };
+}
+
+/** A validated evening review. Mirrors public.day_reviews in camelCase. */
+export interface DayReview extends Synced {
+  date: string; // 'YYYY-MM-DD', the reviewed day
+  validatedAt: string;
+  plannedAt: string | null;
+  summary: ReviewSummary;
+}
 
 export interface OutboxEntry {
   seq?: number;
