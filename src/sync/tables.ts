@@ -6,6 +6,7 @@ import type {
   Habit,
   HabitLog,
   Project,
+  WeekReview,
   Recurrence,
   ReviewSummary,
   Routine,
@@ -45,6 +46,7 @@ export interface TaskRow extends Row {
   postponed_count: number;
   project_id: string | null;
   project_position: number | null;
+  week_of: string | null;
 }
 
 /** Postgres sends time as 'HH:MM:SS'; the app keeps 'HH:MM'. */
@@ -91,6 +93,7 @@ export function toRow(t: Task, userId: string): TaskRow {
     postponed_count: t.postponedCount,
     project_id: t.projectId,
     project_position: t.projectPosition,
+    week_of: t.weekOf,
   };
 }
 
@@ -113,6 +116,7 @@ export function fromRow(r: TaskRow): Task {
     postponedCount: r.postponed_count ?? 0,
     projectId: r.project_id ?? null,
     projectPosition: r.project_position ?? null,
+    weekOf: r.week_of ?? null,
   };
 }
 
@@ -234,6 +238,18 @@ export const TABLES: Record<SyncedTable, TableSpec> = {
       outcomeNote: (r.outcome_note as string | null) ?? null,
     }),
   },
+  week_reviews: {
+    local: () => db.weekReviews as unknown as Table<Synced, string>,
+    toRow: (s, u) => {
+      const w = s as WeekReview;
+      return { ...common(w, u), week_of: w.weekOf, validated_at: w.validatedAt };
+    },
+    fromRow: (r): WeekReview => ({
+      ...fromCommon(r),
+      weekOf: r.week_of as string,
+      validatedAt: r.validated_at as string,
+    }),
+  },
   projects: {
     local: () => db.projects as unknown as Table<Synced, string>,
     toRow: (s, u) => {
@@ -286,4 +302,5 @@ export const TABLE_ORDER: SyncedTable[] = [
   'tasks',
   'focus_sessions',
   'day_reviews',
+  'week_reviews',
 ];

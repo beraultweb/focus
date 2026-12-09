@@ -12,7 +12,7 @@ import {
   type SyncBackend,
 } from './backend';
 import { fromRow, TABLE_ORDER, TABLES, toRow, type TaskRow } from './tables';
-import type { DayReview, FocusSession, Project, Settings } from '../data/types';
+import type { DayReview, FocusSession, Project, Settings, WeekReview } from '../data/types';
 import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/settings.ts';
 import { applyRemote } from './apply';
 import { pullChanges } from './pull';
@@ -33,6 +33,7 @@ function fakeBackend() {
     focus_sessions: new Map(),
     day_reviews: new Map(),
     projects: new Map(),
+    week_reviews: new Map(),
   };
   let clock = Date.parse('2026-12-03T12:00:00Z');
   const stamp = () => new Date(clock++).toISOString();
@@ -83,6 +84,7 @@ function remoteRow(over: Partial<TaskRow>): TaskRow {
     postponed_count: 0,
     project_id: null,
     project_position: null,
+    week_of: null,
     estimate_min: null,
     status: 'open',
     done_at: null,
@@ -540,4 +542,43 @@ test('upgrading to version 6 puts old tasks in no project', async () => {
   v5.close();
   await db.open();
   expect(await db.tasks.get('t1')).toMatchObject({ projectId: null, projectPosition: null });
+});
+
+test('the week of a task and week reviews round-trip', async () => {
+  const t = await createTask({ title: 'Logo', date: null });
+  expect(t.weekOf).toBeNull();
+  const picked = { ...t, weekOf: '2026-12-14' };
+  expect(toRow(picked, USER)).toMatchObject({ week_of: '2026-12-14' });
+  expect(fromRow(toRow(picked, USER))).toEqual({ ...picked, userId: USER });
+  const w: WeekReview = {
+    id: 'w1',
+    userId: USER,
+    weekOf: '2026-12-07',
+    validatedAt: '2026-12-13T21:00:00.000Z',
+    createdAt: '2026-12-13T21:00:00.000Z',
+    updatedAt: null,
+    clientUpdatedAt: '2026-12-13T21:00:00.000Z',
+    deletedAt: null,
+  };
+  const row = TABLES.week_reviews.toRow(w, USER);
+  expect(row).toMatchObject({ week_of: '2026-12-07', validated_at: w.validatedAt });
+  expect(TABLES.week_reviews.fromRow({ ...row, updated_at: null })).toEqual(w);
+  expect(TABLE_ORDER).toContain('week_reviews');
+});
+
+test('upgrading to version 7 gives old tasks no week', async () => {
+  db.close();
+  await Dexie.delete('focus');
+  const v6 = new Dexie('focus');
+  v6.version(1).stores({
+    tasks: 'id, date, status, updatedAt, deletedAt',
+    outbox: '++seq, rowId',
+    meta: 'key',
+  });
+  v6.version(6).stores({ projects: 'id, position' });
+  await v6.open();
+  await v6.table('tasks').put({ id: 't1', title: 'Ancienne', date: null, projectId: null });
+  v6.close();
+  await db.open();
+  expect(await db.tasks.get('t1')).toMatchObject({ weekOf: null });
 });

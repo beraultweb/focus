@@ -7,6 +7,7 @@ import type {
   HabitLog,
   MetaEntry,
   Project,
+  WeekReview,
   OutboxEntry,
   Routine,
   Settings,
@@ -22,6 +23,7 @@ export class FocusDB extends Dexie {
   focusSessions!: EntityTable<FocusSession, 'id'>;
   dayReviews!: EntityTable<DayReview, 'id'>;
   projects!: EntityTable<Project, 'id'>;
+  weekReviews!: EntityTable<WeekReview, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'seq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -83,6 +85,17 @@ export class FocusDB extends Dexie {
           .modify((row) => {
             if (row.projectId === undefined) row.projectId = null;
             if (row.projectPosition === undefined) row.projectPosition = null;
+          });
+      });
+    this.version(7)
+      .stores({ weekReviews: 'id, weekOf' })
+      .upgrade(async (tx) => {
+        // Tasks stored before the week review were picked for no week.
+        await tx
+          .table<Record<string, unknown>, string>('tasks')
+          .toCollection()
+          .modify((row) => {
+            if (row.weekOf === undefined) row.weekOf = null;
           });
       });
   }

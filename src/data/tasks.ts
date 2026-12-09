@@ -82,6 +82,7 @@ export async function createTask(input: {
     postponedCount: 0,
     projectId: input.projectId ?? null,
     projectPosition: input.projectId ? await nextProjectPosition(input.projectId) : null,
+    weekOf: null,
     createdAt: ts,
     updatedAt: null,
     clientUpdatedAt: ts,
