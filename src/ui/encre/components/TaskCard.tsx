@@ -7,6 +7,8 @@ import { DeadlineTag, type DeadlineLevel } from './DeadlineTag';
 export interface TaskCardProps {
   title: string;
   duration?: string;
+  /** The day it is planned on, when the list mixes several days. */
+  day?: string;
   deadline?: string;
   deadlineLevel?: DeadlineLevel;
   repeat?: boolean;
@@ -23,6 +25,7 @@ export interface TaskCardProps {
 export function TaskCard({
   title,
   duration,
+  day,
   deadline,
   deadlineLevel,
   repeat,
@@ -50,6 +53,7 @@ export function TaskCard({
       <Body className="en-task-body" onOpen={onOpen} title={title}>
         <p className="en-task-title">{title}</p>
         <div className="en-task-meta">
+          {day ? <span>{day}</span> : null}
           {duration ? <span>{duration}</span> : null}
           {deadline ? (
             <DeadlineTag level={done ? 'calm' : deadlineLevel || 'calm'}>{deadline}</DeadlineTag>
