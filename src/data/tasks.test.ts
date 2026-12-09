@@ -1,6 +1,15 @@
 import 'fake-indexeddb/auto';
 import { db } from './db';
-import { createTask, deleteTask, listDayTasks, listInboxTasks, toggleTask } from './tasks';
+import {
+  createTask,
+  deleteTask,
+  dropTask,
+  listDayTasks,
+  listDoneOn,
+  listInboxTasks,
+  listLaterTasks,
+  toggleTask,
+} from './tasks';
 
 beforeEach(async () => {
   await db.delete();
@@ -52,4 +61,32 @@ test('inbox lists tasks with no date', async () => {
   const someday = await createTask({ title: 'Un jour', date: null });
   await createTask({ title: 'Today', date: '2026-12-03' });
   expect((await listInboxTasks()).map((t) => t.id)).toEqual([someday.id]);
+});
+
+test('later tasks are those planned after today, by day, never dropped or deleted', async () => {
+  const later = await createTask({ title: 'Jeudi', date: '2026-12-10' });
+  await createTask({ title: 'Demain', date: '2026-12-08' });
+  await createTask({ title: 'Ce jour', date: '2026-12-07' });
+  await createTask({ title: 'Sans date', date: null });
+  const dropped = await createTask({ title: 'Abandonnée', date: '2026-12-09' });
+  await dropTask(dropped.id);
+  const gone = await createTask({ title: 'Supprimée', date: '2026-12-09' });
+  await deleteTask(gone.id);
+  const done = await createTask({ title: 'Déjà faite', date: '2026-12-09' });
+  await toggleTask(done.id);
+  expect((await listLaterTasks('2026-12-07')).map((t) => t.title)).toEqual([
+    'Demain',
+    'Déjà faite',
+    'Jeudi',
+  ]);
+  expect(later.date).toBe('2026-12-10');
+});
+
+test('the tasks done on a day, in their order', async () => {
+  const a = await createTask({ title: 'A', date: '2026-12-07' });
+  const b = await createTask({ title: 'B', date: '2026-12-07' });
+  await createTask({ title: 'Ouverte', date: '2026-12-07' });
+  const other = await createTask({ title: 'Autre jour', date: '2026-12-06' });
+  for (const t of [b, a, other]) await toggleTask(t.id);
+  expect((await listDoneOn('2026-12-07')).map((t) => t.title)).toEqual(['A', 'B']);
 });

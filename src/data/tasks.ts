@@ -215,6 +215,21 @@ export async function listDayTasks(date: string): Promise<Task[]> {
   return rows.filter((t) => !t.deletedAt).sort(byPosition);
 }
 
+/** « Demain » and « Plus tard » on Today: tasks planned after today, by day, never dropped. */
+export async function listLaterTasks(today: string): Promise<Task[]> {
+  const rows = await db.tasks
+    .where('date')
+    .above(today)
+    .filter((t) => !t.deletedAt && t.status !== 'dropped')
+    .toArray();
+  return rows.sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : byPosition(a, b)));
+}
+
+/** « Fait aujourd'hui » in the review: the tasks of that day that are done. */
+export async function listDoneOn(day: string): Promise<Task[]> {
+  return (await listDayTasks(day)).filter((t) => t.status === 'done');
+}
+
 export async function listInboxTasks(): Promise<Task[]> {
   const rows = await db.tasks
     .filter((t) => t.date === null && !t.deletedAt && t.recurrence === null)
@@ -236,6 +251,14 @@ export function useTemplates(): Task[] | undefined {
 
 export function useDayTasks(date: string): Task[] | undefined {
   return useLiveQuery(() => listDayTasks(date), [date]);
+}
+
+export function useLaterTasks(today: string): Task[] | undefined {
+  return useLiveQuery(() => listLaterTasks(today), [today]);
+}
+
+export function useDoneOn(day: string): Task[] | undefined {
+  return useLiveQuery(() => listDoneOn(day), [day]);
 }
 
 export function useInboxTasks(): Task[] | undefined {
