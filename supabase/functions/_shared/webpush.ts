@@ -17,12 +17,12 @@ export async function createSender(vapidKeysJson: string, subject: string): Prom
         await server
           .subscribe({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } })
           .pushTextMessage(JSON.stringify(payload), { ttl: 1800, urgency: webpush.Urgency.High });
-        return 'ok';
+        return { outcome: 'ok' };
       } catch (e) {
-        if (e instanceof webpush.PushMessageError && e.isGone()) return 'gone';
+        if (e instanceof webpush.PushMessageError && e.isGone()) return { outcome: 'gone' };
         const status = e instanceof webpush.PushMessageError ? e.response.status : 'network';
         console.error(`push failed (${status})`);
-        return 'error';
+        return { outcome: 'error', status };
       }
     },
   };

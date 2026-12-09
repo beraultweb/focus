@@ -31,7 +31,7 @@ Deno.serve(async (req) => {
   };
   let sent = 0;
   for (const sub of data as PushSub[]) {
-    const outcome = await sender.send(sub, payload);
+    const { outcome } = await sender.send(sub, payload);
     if (outcome === 'ok') sent++;
     if (outcome === 'gone') await db.from('push_subscriptions').delete().eq('id', sub.id);
   }

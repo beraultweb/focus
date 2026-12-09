@@ -12,9 +12,11 @@ const D = '2026-12-07';
 function fakeDb(tables: Record<string, Row[]>): SupabaseClient {
   const query = (rows: Row[]) => {
     let out = [...rows];
+    let changes: Row | null = null;
     const keep = (f: (r: Row) => boolean) => ((out = out.filter(f)), q);
     const q = {
       select: () => q,
+      update: (values: Row) => ((changes = values), q),
       eq: (c: string, v: unknown) => keep((r) => r[c] === v),
       is: (c: string, v: unknown) => keep((r) => (r[c] ?? null) === v),
       not: (c: string) => keep((r) => (r[c] ?? null) !== null),
@@ -22,8 +24,10 @@ function fakeDb(tables: Record<string, Row[]>): SupabaseClient {
       gte: (c: string, v: string) => keep((r) => r[c] != null && (r[c] as string) >= v),
       lte: (c: string, v: string) => keep((r) => r[c] != null && (r[c] as string) <= v),
       maybeSingle: async () => ({ data: out[0] ?? null, error: null }),
-      then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) =>
-        Promise.resolve({ data: out, error: null }).then(ok, ko),
+      then: (ok: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => {
+        if (changes) for (const r of out) Object.assign(r, changes);
+        return Promise.resolve({ data: out, error: null }).then(ok, ko);
+      },
     };
     return q;
   };
@@ -116,4 +120,18 @@ test('loadUser returns the validated review days', async () => {
   });
   const { data } = await supabaseStore(db).loadUser(U, now);
   expect(data.reviewed).toEqual(['2026-12-06']);
+});
+
+test('the push result is written on its reminder only', async () => {
+  const log = [
+    { user_id: U, key: 'review::2026-12-07:evening', push_result: null },
+    { user_id: U, key: 'task:t1:2026-12-07:t', push_result: null },
+    { user_id: 'u2', key: 'review::2026-12-07:evening', push_result: null },
+  ];
+  await supabaseStore(fakeDb({ reminder_log: log })).recordResult(
+    U,
+    'review::2026-12-07:evening',
+    'error 403',
+  );
+  expect(log.map((r) => r.push_result)).toEqual(['error 403', null, null]);
 });

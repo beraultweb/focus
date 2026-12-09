@@ -27,10 +27,18 @@ export interface ReminderStore {
   /** Writes the reminder in reminder_log; false when another run already did (unique key). */
   claim(userId: string, r: Reminder): Promise<boolean>;
   deleteSubscription(id: string): Promise<void>;
+  /** Keeps what the push services answered for this reminder (e.g. « ok, error 403 »). */
+  recordResult(userId: string, key: string, result: string): Promise<void>;
+}
+
+/** What a push service answered: on error, its HTTP status (or « network » if unreachable). */
+export interface PushResult {
+  outcome: 'ok' | 'gone' | 'error';
+  status?: number | 'network';
 }
 
 export interface PushSender {
-  send(sub: PushSub, payload: PushPayload): Promise<'ok' | 'gone' | 'error'>;
+  send(sub: PushSub, payload: PushPayload): Promise<PushResult>;
 }
 
 export function payloadOf(r: Reminder): PushPayload {
@@ -65,8 +73,10 @@ export async function runReminders(
         if (!live.length) break;
         if (!(await store.claim(userId, r))) continue;
         const payload = payloadOf(r);
+        const answers: string[] = [];
         for (const sub of live) {
-          const outcome = await sender.send(sub, payload);
+          const { outcome, status } = await sender.send(sub, payload);
+          answers.push(outcome === 'error' ? `error ${status ?? '?'}` : outcome);
           if (outcome === 'ok') result.sent++;
           else if (outcome === 'error') result.errors++;
           else {
@@ -75,6 +85,7 @@ export async function runReminders(
             live = live.filter((s) => s.id !== sub.id);
           }
         }
+        await store.recordResult(userId, r.key, answers.join(', '));
       }
     } catch (e) {
       result.errors++;

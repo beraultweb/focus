@@ -278,3 +278,27 @@ npx supabase functions deploy send-reminders --no-verify-jwt
 Elle doit finir par `Deployed Functions …`. Aucun nouveau secret.
 
 **3. Vérifier** : le soir, touche la notification (ou ouvre l'onglet **Bilan**), décide de chaque tâche non faite, valide, puis prépare demain. Le lendemain matin, si tu n'as pas fait le bilan, un bandeau « Bilan d'hier à terminer » t'attend sur **Aujourd'hui**.
+
+## 12. Savoir si une notification est bien partie
+
+Chaque rappel envoyé garde la réponse du service de notifications (Apple pour l'iPhone) : `ok` (accepté), `gone` (abonnement périmé, supprimé) ou `error 403` (refusé, avec son code). Une seule fois, depuis le dossier du projet :
+
+```bash
+npx supabase db push --remote
+```
+
+```bash
+npx supabase functions deploy send-reminders --no-verify-jwt
+```
+
+```bash
+npx supabase functions deploy push-test
+```
+
+Pour lire les derniers envois (lecture seule) :
+
+```bash
+npx supabase db query --remote --read-only "select key, sent_at, push_result from reminder_log order by sent_at desc limit 10"
+```
+
+Si `push_result` vaut `ok` mais que rien ne s'affiche, la notification s'est perdue côté iPhone (mode Concentration, réglages de notification de Focus). Sinon, le code d'erreur dit ce qu'Apple a refusé.
