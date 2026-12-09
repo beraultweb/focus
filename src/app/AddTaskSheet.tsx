@@ -10,7 +10,7 @@ import { WHEN_CHIPS, planFor, type When } from './when';
 
 /** Where a task went when it does not show behind the sheet (a deadline or a star can move it). */
 function addedTo(date: string | null, today: string): string | null {
-  if (date === null) return 'Ajoutée dans la Boîte.';
+  if (date === null) return 'Ajoutée dans À trier.';
   if (date <= today) return null;
   if (date === addDays(today, 1)) return 'Ajoutée pour demain.';
   const day = formatDayTitle(date);

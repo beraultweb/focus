@@ -589,3 +589,13 @@ select.app-input {
   background: var(--accent);
   color: var(--on-accent);
 }
+
+/* Projects: a form stacked in a sheet, and a project row with its bar. */
+.app-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.app-project-row .en-bar {
+  margin: var(--space-1) 0;
+}

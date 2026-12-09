@@ -107,7 +107,8 @@ test('choosing "Certains jours" turns the task into a recurring template', async
     }),
   );
   await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
-  await userEvent.click(screen.getByRole('button', { name: /boîte/i }));
+  await userEvent.click(screen.getByRole('button', { name: 'Projets' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^À trier/ }));
   const list = await screen.findByRole('list', { name: 'Tâches récurrentes' });
   expect(within(list).getByText('Sport')).toBeInTheDocument();
   expect(within(list).getByText('Lun., mer., ven.')).toBeInTheDocument();

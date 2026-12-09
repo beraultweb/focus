@@ -28,7 +28,8 @@ test('"Un jour" sends the task to the inbox', async () => {
   await addTask('Ranger la cave', 'Un jour');
   await userEvent.click(screen.getByRole('button', { name: 'Fermer' }));
   expect(screen.queryByText('Ranger la cave')).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: /boîte/i }));
+  await userEvent.click(screen.getByRole('button', { name: 'Projets' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^À trier/ }));
   expect(await screen.findByText('Ranger la cave')).toBeInTheDocument();
 });
 

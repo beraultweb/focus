@@ -14,24 +14,30 @@ import { AddHabitSheet, HabitSheet } from './HabitSheet';
 import { HabitsScreen } from './HabitsScreen';
 import { RoutineSheet } from './RoutineSheet';
 import { SettingsSheet } from './SettingsSheet';
-import { InboxScreen } from './InboxScreen';
+import { ProjectsScreen } from './ProjectsScreen';
 import { ReviewScreen } from './ReviewScreen';
 import { SyncBadge } from './SyncBadge';
 import { TaskSheet } from './TaskSheet';
 import { TodayScreen } from './TodayScreen';
 
-type Tab = 'today' | 'inbox' | 'habits' | 'focus' | 'review';
+type Tab = 'today' | 'projects' | 'habits' | 'focus' | 'review';
 
 const TABS: TabItem[] = [
   { id: 'today', label: "Aujourd'hui", icon: 'calendar' },
-  { id: 'inbox', label: 'Boîte', icon: 'inbox' },
+  { id: 'projects', label: 'Projets', icon: 'book' },
   { id: 'habits', label: 'Habitudes', icon: 'repeat' },
   { id: 'focus', label: 'Focus', icon: 'focus' },
   { id: 'review', label: 'Bilan', icon: 'chart' },
 ];
 
 export function Shell() {
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTabState] = useState<Tab>('today');
+  // The project whose page is open in the Projets tab; changing tab goes back to the list.
+  const [, setProjectId] = useState<string | null>(null);
+  const setTab = (next: Tab) => {
+    setTabState(next);
+    setProjectId(null);
+  };
   const [adding, setAdding] = useState(false);
   const [opened, setOpened] = useState<Task | null>(null);
   // The sheet opens at once with the tapped task, then follows it live (closes if deleted elsewhere).
@@ -51,7 +57,7 @@ export function Shell() {
     setFocusFrom((f) => ({ taskId: taskId ?? null, n: f.n + 1 }));
     setTab('focus');
   };
-  const canAdd = tab === 'today' || tab === 'inbox' || tab === 'habits';
+  const canAdd = tab === 'today' || tab === 'projects' || tab === 'habits';
   /** A notification's task may not be on the device yet (today's occurrence, a pull in progress). */
   async function openLinkedTask(id: string) {
     await ensureOccurrences(localDate());
@@ -108,7 +114,7 @@ export function Shell() {
           onReview={() => setTab('review')}
         />
       ) : null}
-      {tab === 'inbox' ? <InboxScreen onOpen={onOpen} /> : null}
+      {tab === 'projects' ? <ProjectsScreen onOpen={onOpen} onOpenProject={setProjectId} /> : null}
       {tab === 'habits' ? (
         <HabitsScreen
           onAdd={(id) => setAddingHabit({ routineId: id })}
@@ -123,7 +129,7 @@ export function Shell() {
       </div>
       {adding ? (
         <AddTaskSheet
-          initial={tab === 'inbox' ? 'someday' : 'today'}
+          initial={tab === 'projects' ? 'someday' : 'today'}
           onClose={() => setAdding(false)}
         />
       ) : null}

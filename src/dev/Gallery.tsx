@@ -172,7 +172,7 @@ export function Gallery() {
         active="today"
         items={[
           { id: 'today', label: "Aujourd'hui", icon: 'calendar' },
-          { id: 'inbox', label: 'Boîte', icon: 'inbox' },
+          { id: 'projects', label: 'Projets', icon: 'book' },
           { id: 'habits', label: 'Habitudes', icon: 'repeat' },
           { id: 'focus', label: 'Focus', icon: 'focus' },
           { id: 'review', label: 'Bilan', icon: 'chart', dot: true },

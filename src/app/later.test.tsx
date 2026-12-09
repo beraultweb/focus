@@ -57,7 +57,7 @@ test('the new task sheet says where a task goes when it is not today', async () 
   await user.click(within(sheet).getByRole('button', { name: 'Un jour' }));
   expect(within(sheet).queryByText(/^Ajoutée/)).not.toBeInTheDocument();
   await user.type(input, 'Lire{Enter}');
-  expect(await within(sheet).findByText('Ajoutée dans la Boîte.')).toBeInTheDocument();
+  expect(await within(sheet).findByText('Ajoutée dans À trier.')).toBeInTheDocument();
 });
 
 test('a task with only a deadline says the day it went to', async () => {
