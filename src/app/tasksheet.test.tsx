@@ -44,8 +44,8 @@ test('a deadline can be given when the task is created', async () => {
   );
   await vi.waitFor(async () => expect(await byTitle('Rapport')).toBeTruthy());
   expect((await byTitle('Rapport'))?.deadlineAt).toBe(new Date(`${today()}T18:00`).toISOString());
-  // The next task starts without it.
-  expect(field).toHaveValue('');
+  // The next task starts without it (cleared once the save is done).
+  await vi.waitFor(() => expect(field).toHaveValue(''));
 });
 
 test('the star in quick add makes a priority, a fourth is refused', async () => {
