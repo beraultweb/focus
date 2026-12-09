@@ -145,9 +145,11 @@ test('a star on a task not finished makes it a priority of tomorrow', async () =
   await vi.waitFor(async () =>
     expect(await task('Courses')).toMatchObject({ date: T, isPriority: true, postponedCount: 1 }),
   );
-  expect(screen.getByRole('button', { name: 'Priorité : Courses' })).toHaveAttribute(
-    'aria-pressed',
-    'true',
+  await vi.waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Priorité : Courses' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    ),
   );
 });
 
