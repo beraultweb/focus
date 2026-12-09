@@ -632,3 +632,15 @@ select.app-input {
 .app-next-moves button:disabled {
   opacity: 0.3;
 }
+.app-plan-project + .app-plan-project {
+  margin-top: var(--space-3);
+}
+.app-plan-project-name {
+  margin: 0 0 var(--space-2);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+}

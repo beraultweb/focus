@@ -188,6 +188,17 @@ export const CATALOG: Record<CoachSituation, readonly string[]> = {
     "C'est planifié. Tu sais par quoi commencer demain.",
     'Ta journée de demain est en place. Bonne soirée.',
   ],
+  projectIdle: [
+    '{title} : rien de prévu cette semaine. On met quelque chose demain ?',
+    "Rien n'avance sur {title} cette semaine. Une tâche demain suffit pour repartir.",
+    '{title} attend. Choisis-lui une tâche pour demain.',
+  ],
+  // {left}: « 1 tâche », « 3 tâches »; {days}: « 1 jour », « 12 jours ».
+  projectTarget: [
+    '{title} : encore {left} pour {days}.',
+    '{title} : {days} avant la date prévue, {left} à faire.',
+    'Il reste {left} dans {title}, et {days} devant toi.',
+  ],
 };
 
 /** FNV-1a: a small stable hash, so the same seed always picks the same words. */
@@ -209,12 +220,14 @@ export function coachText(
   situation: CoachSituation,
   seed: string,
   nth: number,
-  params: { deadline?: string; title?: string } = {},
+  params: { deadline?: string; title?: string; left?: string; days?: string } = {},
 ): string {
   const variants = CATALOG[situation];
   const text = variants[(hash(seed) + nth) % variants.length]
     .replaceAll('{deadline}', params.deadline ?? '')
-    .replaceAll('{title}', params.title ?? '');
+    .replaceAll('{title}', params.title ?? '')
+    .replaceAll('{left}', params.left ?? '')
+    .replaceAll('{days}', params.days ?? '');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

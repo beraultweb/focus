@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import { useDayHabits } from '../data/habits';
 import { notifyPriorityLimit } from '../data/priorityEvents';
+import { useProjects, useTasksInProjects } from '../data/projects';
 import {
   createTask,
   dropTask,
@@ -14,6 +15,8 @@ import type { Task } from '../data/types';
 import { localDate } from '../lib/dates';
 import { formatDeadline } from '../lib/deadline';
 import { formatDayTitle } from '../lib/format';
+import { projectCoach } from '../lib/projectCoach';
+import { nextTasks } from '../lib/projects';
 import { Button, CoachMessage, IconButton, QuickAdd } from '../ui/encre';
 import { PRIORITY_LIMIT_TEXT, starTask, usePriorityNotice } from './priorityNotice';
 import { Section } from './Section';
@@ -47,6 +50,55 @@ function Star({ task, onStar }: { task: Task; onStar: () => void }) {
       aria-pressed={task.isPriority ? 'true' : 'false'}
       onClick={() => (task.isPriority ? void setPriority(task.id, false) : onStar())}
     />
+  );
+}
+
+/** How many next tasks of each project the review offers. */
+const PROJECT_NEXT = 2;
+
+/**
+ * « Prochaines de tes projets » : the first two undated tasks of each active project, each one
+ * tap away from the next day, and the coach's word on the projects (spec §6.4).
+ */
+function ProjectsNext({ day, next, word }: { day: string; next: string; word: string }) {
+  const projects = useProjects();
+  const tasks = useTasksInProjects();
+  if (!projects || !tasks) return null;
+  const offered = projects
+    .filter((p) => p.status === 'active')
+    .map((p) => ({
+      project: p,
+      next: nextTasks(
+        tasks.filter((t) => t.projectId === p.id),
+        PROJECT_NEXT,
+      ),
+    }))
+    .filter((o) => o.next.length);
+  const coach = projectCoach(projects, tasks, next, day);
+  if (!offered.length && !coach) return null;
+  return (
+    <Section label="Prochaines de tes projets">
+      {offered.map(({ project, next: rows }) => (
+        <div key={project.id} className="app-plan-project">
+          <h3 className="app-plan-project-name">{project.name}</h3>
+          <ul className="en-stack app-list" aria-label={project.name}>
+            {rows.map((t) => (
+              <li key={t.id} className="app-plan-row">
+                <span className="app-plan-title">{t.title}</span>
+                <Button
+                  variant="secondary"
+                  aria-label={`Prévoir ${word.toLowerCase()} : ${t.title}`}
+                  onClick={() => void moveTask(t.id, next)}
+                >
+                  {word}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      {coach ? <CoachMessage from="Coach">{coach}</CoachMessage> : null}
+    </Section>
   );
 }
 
@@ -141,6 +193,7 @@ export function PlanNext({
           if (priority && !t.isPriority) notifyPriorityLimit();
         }}
       />
+      <ProjectsNext day={day} next={next} word={word} />
       {inbox?.length ? (
         <Section label="Depuis À trier" count={inbox.length} defaultOpen={false}>
           <ul className="en-stack app-list" aria-label="Depuis À trier">

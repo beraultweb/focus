@@ -48,7 +48,10 @@ export type CoachSituation =
   | 'reviewMid'
   | 'reviewLow'
   | 'reviewEmpty'
-  | 'reviewPlanned';
+  | 'reviewPlanned'
+  // Projects, under « Prochaines de tes projets » in the review
+  | 'projectIdle'
+  | 'projectTarget';
 
 export interface RTask {
   id: string;
