@@ -4,6 +4,7 @@ import {
   runReminders,
   sameSecret,
   type PushPayload,
+  type PushResult,
   type PushSender,
   type PushSub,
   type ReminderStore,
@@ -43,6 +44,7 @@ function fakeStore(
 ) {
   const log = new Set<string>();
   const deleted: string[] = [];
+  const results = new Map<string, string>();
   const store: ReminderStore = {
     async usersWithSubscriptions() {
       return Object.keys(users);
@@ -74,16 +76,19 @@ function fakeStore(
     async deleteSubscription(id) {
       deleted.push(id);
     },
+    async recordResult(userId, key, result) {
+      results.set(`${userId}|${key}`, result);
+    },
   };
-  return { store, log, deleted };
+  return { store, log, deleted, results };
 }
 
-function fakeSender(result: (s: PushSub) => 'ok' | 'gone' | 'error' = () => 'ok') {
+function fakeSender(result: (s: PushSub) => PushResult = () => ({ outcome: 'ok' })) {
   const sent: Array<{ sub: string; payload: PushPayload }> = [];
   const sender: PushSender = {
     async send(s, payload) {
       const r = result(s);
-      if (r === 'ok') sent.push({ sub: s.id, payload });
+      if (r.outcome === 'ok') sent.push({ sub: s.id, payload });
       return r;
     },
   };
@@ -111,10 +116,25 @@ test('a reminder already claimed by another run is not sent again', async () => 
 
 test('a gone subscription is deleted', async () => {
   const { store, deleted } = fakeStore({ A: { tasks: [dueTask], subs: [sub('old'), sub('new')] } });
-  const { sender, sent } = fakeSender((s) => (s.id === 'old' ? 'gone' : 'ok'));
+  const { sender, sent } = fakeSender((s) => ({ outcome: s.id === 'old' ? 'gone' : 'ok' }));
   expect(await runReminders(NOW, store, sender)).toEqual({ sent: 1, gone: 1, errors: 0 });
   expect(deleted).toEqual(['old']);
   expect(sent.map((s) => s.sub)).toEqual(['new']);
+});
+
+test('what the push service answered is kept with the reminder', async () => {
+  const { store, results } = fakeStore({
+    A: { tasks: [dueTask], subs: [sub('s1'), sub('s2'), sub('s3')] },
+  });
+  const { sender } = fakeSender((s) =>
+    s.id === 's1'
+      ? { outcome: 'ok' }
+      : s.id === 's2'
+        ? { outcome: 'error', status: 403 }
+        : { outcome: 'error', status: 'network' },
+  );
+  expect(await runReminders(NOW, store, sender)).toEqual({ sent: 1, gone: 0, errors: 2 });
+  expect(results.get(`A|task:t1:${D}:t`)).toBe('ok, error 403, error network');
 });
 
 test("one user's error does not stop the others", async () => {

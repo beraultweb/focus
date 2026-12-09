@@ -230,6 +230,16 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
     async deleteSubscription(id) {
       check(await db.from('push_subscriptions').delete().eq('id', id));
     },
+
+    async recordResult(userId, key, result) {
+      check(
+        await db
+          .from('reminder_log')
+          .update({ push_result: result })
+          .eq('user_id', userId)
+          .eq('key', key),
+      );
+    },
   };
 }
 

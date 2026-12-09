@@ -112,6 +112,16 @@ describe('reminders schema', () => {
       [A],
     );
     expect((await db.query('select key from public.reminder_log')).rows).toHaveLength(1);
+    await db.query(`update public.reminder_log set push_result = 'error 403'`);
+    expect((await db.query('select push_result from public.reminder_log')).rows).toEqual([
+      { push_result: 'error 403' },
+    ]);
+    expect(
+      await db.query(`update public.reminder_log set key = 'other'`).then(
+        () => null,
+        (e: { code?: string }) => e.code,
+      ),
+    ).toBe('42501');
     await db.query('delete from public.push_subscriptions');
     expect((await db.query('select * from public.push_subscriptions')).rows).toHaveLength(0);
   });
