@@ -5,7 +5,7 @@ import { postponeDate, reviewSummary } from '../lib/review';
 import { db } from './db';
 import { focusMinutesOn } from './focus';
 import { listDayHabits } from './habits';
-import { listDayTasks, moveTask } from './tasks';
+import { listDayTasks, listUndecided, moveTask } from './tasks';
 import type { DayReview, ReviewSummary, Task } from './types';
 import { patchRow, saveRow } from './write';
 
@@ -92,6 +92,16 @@ export async function markPlanned(date: string): Promise<void> {
   await patchRow<DayReview>('day_reviews', review.id, (r) =>
     r.plannedAt ? {} : { plannedAt: new Date().toISOString() },
   );
+}
+
+/**
+ * « C'est prêt » : the tasks not finished by `day` go to `next` (counted once as postponed),
+ * then the day is closed with `summary`, taken before they left, and its next day is planned.
+ */
+export async function closeDay(day: string, summary: ReviewSummary, next: string): Promise<void> {
+  for (const t of await listUndecided(day)) await moveTask(t.id, next, { postponed: true });
+  await validateReview(day, summary);
+  await markPlanned(day);
 }
 
 export function useReview(date: string): DayReview | null | undefined {

@@ -1,21 +1,14 @@
 import { useState } from 'react';
 import { coachText, reviewCoach } from '../../supabase/functions/_shared/coach.ts';
-import {
-  loadMoved,
-  postponeTask,
-  saveMoved,
-  useDaySummary,
-  useReview,
-  validateReview,
-} from '../data/reviews';
-import { dropTask, useUndecided } from '../data/tasks';
+import { closeDay, loadMoved, saveMoved, useDaySummary, useReview } from '../data/reviews';
+import { useDoneOn, useUndecided } from '../data/tasks';
 import type { ReviewSummary, Task } from '../data/types';
 import { addDays, localDate } from '../lib/dates';
 import { formatDayTitle, formatDuration } from '../lib/format';
 import { pickReviewDay, postponeDate, reviewDay } from '../lib/review';
 import { useNow } from '../lib/useToday';
-import { Button, CoachMessage, DayProgress, ReviewItem } from '../ui/encre';
-import { PlanTomorrow } from './PlanTomorrow';
+import { Button, CoachMessage, DayProgress } from '../ui/encre';
+import { PlanNext } from './PlanTomorrow';
 import { RescheduleSheet } from './RescheduleSheet';
 import { Section } from './Section';
 
@@ -71,79 +64,84 @@ function DayReviewView({
   const [moved, setMoved] = useState<Task[]>(() => loadMoved(day));
   const summary = useDaySummary(day, moved);
   const undecided = useUndecided(day);
+  const done = useDoneOn(day);
   const [rescheduling, setRescheduling] = useState<Task | null>(null);
+  const [closing, setClosing] = useState(false);
   if (review === undefined || summary === undefined || undecided === undefined) return null;
   const today = localDate();
   const title = `${late ? "Bilan d'hier" : 'Bilan'} · ${lowerFirst(formatDayTitle(day))}`;
   const shownSummary = review?.summary ?? summary;
-  const n = undecided.length;
   const next = postponeDate(day, today);
   const todayLink = late ? (
     <Button variant="secondary" block onClick={onShowToday}>
       Faire le bilan du jour
     </Button>
   ) : null;
-  if (review && !review.plannedAt) {
-    return <PlanTomorrow day={day} tomorrow={next} after={todayLink} />;
-  }
-  const leaves = (t: Task) => {
-    if (t.date !== day || moved.some((m) => m.id === t.id)) return;
-    const next = [...moved, { ...t, status: 'open' as const }];
-    saveMoved(day, next);
-    setMoved(next);
-  };
-  return (
+  const head = (
     <>
       <div className="en-screen-day app-review-head">
         <h1>{title}</h1>
       </div>
-      <ReviewTop summary={shownSummary} day={day} planned={Boolean(review)} />
-      {review ? (
+      <ReviewTop summary={shownSummary} day={day} planned={Boolean(review?.plannedAt)} />
+    </>
+  );
+  if (review?.plannedAt) {
+    return (
+      <>
+        {head}
         <p className="app-review-done">
           {`${next === today ? "Aujourd'hui" : 'Demain'} est prêt.`}
         </p>
+        {todayLink ? <div className="app-review-validate">{todayLink}</div> : null}
+      </>
+    );
+  }
+  const leaves = (t: Task) => {
+    if (t.date !== day || moved.some((m) => m.id === t.id)) return;
+    const list = [...moved, { ...t, status: 'open' as const }];
+    saveMoved(day, list);
+    setMoved(list);
+  };
+  const doneLabel = late ? 'Fait hier' : "Fait aujourd'hui";
+  return (
+    <>
+      {head}
+      {done?.length ? (
+        <Section label={doneLabel} count={done.length} defaultOpen={false}>
+          <ul className="en-stack app-list" aria-label={doneLabel}>
+            {done.map((t) => (
+              <li key={t.id} className="app-plan-row">
+                <span className="app-plan-title">{t.title}</span>
+              </li>
+            ))}
+          </ul>
+        </Section>
       ) : null}
-      {review && todayLink ? <div className="app-review-validate">{todayLink}</div> : null}
-      {!review ? (
-        <>
-          {n ? (
-            <Section label="À décider" count={n} tone="accent">
-              <ul className="en-stack app-list" aria-label="À décider">
-                {undecided.map((t) => (
-                  <li key={t.id}>
-                    <ReviewItem
-                      title={t.title}
-                      priority={t.isPriority}
-                      note={t.date !== day ? formatDayTitle(t.date!) : undefined}
-                      onDecide={(d) => {
-                        if (d === 'postpone') {
-                          leaves(t);
-                          void postponeTask(t.id, day, today);
-                        } else if (d === 'drop') void dropTask(t.id);
-                        else setRescheduling(t);
-                      }}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </Section>
-          ) : null}
-          <div className="app-review-validate">
-            <Button
-              block
-              size="lg"
-              disabled={n > 0}
-              onClick={async () => {
-                await validateReview(day, summary);
-                onValidated();
-              }}
-            >
-              Valider le bilan
-            </Button>
-            {n ? <p className="app-muted">{`Encore ${n} à décider`}</p> : null}
-          </div>
-        </>
-      ) : null}
+      <PlanNext
+        day={day}
+        next={next}
+        carried={undecided}
+        onLeave={leaves}
+        onReschedule={setRescheduling}
+      />
+      <div className="app-review-validate">
+        <Button
+          block
+          size="lg"
+          disabled={closing}
+          onClick={async () => {
+            setClosing(true);
+            try {
+              await closeDay(day, summary, next);
+              onValidated();
+            } finally {
+              setClosing(false);
+            }
+          }}
+        >
+          C'est prêt
+        </Button>
+      </div>
       {rescheduling ? (
         <RescheduleSheet
           task={rescheduling}

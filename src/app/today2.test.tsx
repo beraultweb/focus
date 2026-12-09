@@ -23,9 +23,9 @@ test('an open task from yesterday waits on Today', async () => {
   });
   expect(screen.queryByRole('button', { name: /Pas encore fait/ })).not.toBeInTheDocument();
   await userEvent.click(banner);
-  expect(
-    await screen.findByRole('group', { name: 'Que faire de « Envoyer le devis » ?' }),
-  ).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: /^Envoyer le devis/ })).toHaveTextContent(
+    'pas finie',
+  );
 });
 
 test('three priorities fill the cards and a fourth is refused with a coach message', async () => {

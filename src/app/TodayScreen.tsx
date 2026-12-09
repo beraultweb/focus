@@ -9,6 +9,7 @@ import { useToday } from '../lib/useToday';
 import { CoachMessage, DayProgress } from '../ui/encre';
 import { FocusLaunch } from './FocusLaunch';
 import { HabitsBlock } from './HabitsBlock';
+import { LaterBlock } from './LaterBlock';
 import { MomentCoach } from './MomentCoach';
 import { PrioritiesBlock } from './PrioritiesBlock';
 import { PushCard } from './PushCard';
@@ -76,6 +77,7 @@ export function TodayScreen({
         </Section>
       ))}
       <UpcomingBlock today={today} onOpen={onOpen} />
+      <LaterBlock today={today} onOpen={onOpen} />
     </>
   );
 }
