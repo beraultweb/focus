@@ -126,6 +126,7 @@ test("the task sheet's « Projet » field moves a task out of « À trier »", a
   await user.click(await screen.findByRole('button', { name: 'À trier (1)' }));
   await user.click(screen.getByRole('button', { name: 'Lire' }));
   const sheet = screen.getByRole('dialog');
+  await within(sheet).findByRole('option', { name: 'Agence IA' });
   await user.selectOptions(within(sheet).getByRole('combobox', { name: 'Projet' }), 'Agence IA');
   await user.click(within(sheet).getByRole('button', { name: 'Fermer' }));
   expect(await screen.findByRole('button', { name: 'À trier (0)' })).toBeInTheDocument();
