@@ -18,6 +18,7 @@ import { PRIORITY_LIMIT_TEXT, usePriorityNotice } from './priorityNotice';
 import { Section } from './Section';
 import { TaskList } from './TaskList';
 import { UpcomingBlock } from './UpcomingBlock';
+import { WeekBlock } from './WeekBlock';
 
 export function TodayScreen({
   onOpen,
@@ -77,6 +78,7 @@ export function TodayScreen({
         </Section>
       ))}
       <UpcomingBlock today={today} onOpen={onOpen} />
+      <WeekBlock today={today} onOpen={onOpen} />
       <LaterBlock today={today} onOpen={onOpen} />
     </>
   );

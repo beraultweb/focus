@@ -12,6 +12,7 @@ import {
   useInboxTasks,
 } from '../data/tasks';
 import type { Task } from '../data/types';
+import { useWeekTasks } from '../data/weeks';
 import { localDate } from '../lib/dates';
 import { formatDeadline } from '../lib/deadline';
 import { formatDayTitle } from '../lib/format';
@@ -60,9 +61,21 @@ const PROJECT_NEXT = 2;
  * « Prochaines de tes projets » : the first two undated tasks of each active project, each one
  * tap away from the next day, and the coach's word on the projects (spec §6.4).
  */
-function ProjectsNext({ day, next, word }: { day: string; next: string; word: string }) {
+function ProjectsNext({
+  day,
+  next,
+  word,
+  skip,
+}: {
+  day: string;
+  next: string;
+  word: string;
+  /** Tasks already offered above (« Cette semaine »): not repeated here. */
+  skip: Set<string>;
+}) {
   const projects = useProjects();
-  const tasks = useTasksInProjects();
+  const all = useTasksInProjects();
+  const tasks = all?.filter((t) => !skip.has(t.id));
   if (!projects || !tasks) return null;
   const offered = projects
     .filter((p) => p.status === 'active')
@@ -124,7 +137,11 @@ export function PlanNext({
 }) {
   const word = next === localDate() ? "Aujourd'hui" : 'Demain';
   const all = useDayTasks(next);
-  const inbox = useInboxTasks();
+  const inboxAll = useInboxTasks();
+  // « Cette semaine » of the planned day: on Sunday evening, the week that starts on Monday.
+  const week = useWeekTasks(next);
+  const weekIds = new Set((week ?? []).map((t) => t.id));
+  const inbox = inboxAll?.filter((t) => !weekIds.has(t.id));
   const deadlines = useDeadlinesOn(next);
   const habits = (useDayHabits(next) ?? []).flatMap((g) => g.habits);
   const refused = usePriorityNotice();
@@ -193,7 +210,25 @@ export function PlanNext({
           if (priority && !t.isPriority) notifyPriorityLimit();
         }}
       />
-      <ProjectsNext day={day} next={next} word={word} />
+      {week?.length ? (
+        <Section label="Cette semaine" count={week.length}>
+          <ul className="en-stack app-list" aria-label="Cette semaine">
+            {week.map((t) => (
+              <li key={t.id} className="app-plan-row">
+                <span className="app-plan-title">{t.title}</span>
+                <Button
+                  variant="secondary"
+                  aria-label={`Prévoir ${word.toLowerCase()} : ${t.title}`}
+                  onClick={() => void moveTask(t.id, next)}
+                >
+                  {word}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ) : null}
+      <ProjectsNext day={day} next={next} word={word} skip={weekIds} />
       {inbox?.length ? (
         <Section label="Depuis À trier" count={inbox.length} defaultOpen={false}>
           <ul className="en-stack app-list" aria-label="Depuis À trier">

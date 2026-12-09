@@ -10,13 +10,13 @@ Installable web app (PWA) for iPhone, iPad, Mac and Windows. **Offline-first**, 
 
 ## Roadmap
 
-| Phase         | Content                                                            | Status      |
-| ------------- | ------------------------------------------------------------------ | ----------- |
-| 1. Foundation | PWA, e-mail code sign-in, offline-first sync, tasks                | Done        |
-| 2. Daily core | Today screen, 3 priorities, deadlines, inbox, habits and streaks   | Done        |
-| 3. Reminders  | Web Push, escalating reminders, quiet hours, rule-based coach      | Done        |
-| 4. Focus      | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension | Done        |
-| 5. Review     | Evening review and planning, projects, weekly review               | In progress |
+| Phase         | Content                                                            | Status |
+| ------------- | ------------------------------------------------------------------ | ------ |
+| 1. Foundation | PWA, e-mail code sign-in, offline-first sync, tasks                | Done   |
+| 2. Daily core | Today screen, 3 priorities, deadlines, inbox, habits and streaks   | Done   |
+| 3. Reminders  | Web Push, escalating reminders, quiet hours, rule-based coach      | Done   |
+| 4. Focus      | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension | Done   |
+| 5. Review     | Evening review and planning, projects, weekly review               | Done   |
 
 Design: [docs/superpowers/specs](docs/superpowers/specs/2026-12-03-app-focus-design.md) · Plans: [docs/superpowers/plans](docs/superpowers/plans)
 
@@ -38,6 +38,7 @@ flowchart LR
 - Focus sessions: a session is a row synced like the rest, and its state (focus, pause, break) is worked out from its times, so every device agrees without talking to each other. On iPhone, launching a session runs a **Shortcut** that turns on a Concentration mode until the end. On a computer, a **Chrome extension** (Manifest V3) asks a small Edge Function every 30 seconds whether a session is on and blocks the distraction sites with `declarativeNetRequest`. It is linked with a one-time code; only the code's SHA-256 hash is stored.
 - Evening review: the **Bilan** tab is one screen. It sums up the day (percentage, priorities, focus time, habits), then shows tomorrow with the tasks not finished today already in it: each one can be starred, rescheduled or dropped, and « C'est prêt » moves the rest to tomorrow, counting each move. A review day ends at 4 am, so a review after midnight still closes the evening. One evening notification, sent by the same cron as the reminders, unless the day is already reviewed. A review missed in the evening comes back the next morning as a banner on Today.
 - Projects: the **Projets** tab holds tasks written in advance, in order, for each project, with a progress bar and the focus time spent (a session's time is shared equally between its tasks). Tasks with no day and no project wait in « À trier ». Every evening the review offers each project's next two tasks for tomorrow, and the coach points out a project with nothing planned this week.
+- Weekly review: in the **Bilan** tab, « Semaine » shows the week day by day (each day's percentage, worked out from the data even without a review), priorities, focus, habits, what moved in each project and the tasks pushed back three times or more. On Sunday evening, the same screen prepares the next week: last week's unfinished tasks are already in it, each project's next tasks can be picked for the week, and one « C'est prêt » closes it. Picked tasks show on Today under « Cette semaine » and first in the evening review; they never drop out on their own when a week ends.
 - Security: Postgres **Row Level Security**, one user per project, sign-ups closed after the owner signs in.
 
 ## Stack
