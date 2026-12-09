@@ -6,6 +6,7 @@ import type {
   Habit,
   HabitLog,
   MetaEntry,
+  Project,
   OutboxEntry,
   Routine,
   Settings,
@@ -20,6 +21,7 @@ export class FocusDB extends Dexie {
   settings!: EntityTable<Settings, 'id'>;
   focusSessions!: EntityTable<FocusSession, 'id'>;
   dayReviews!: EntityTable<DayReview, 'id'>;
+  projects!: EntityTable<Project, 'id'>;
   outbox!: EntityTable<OutboxEntry, 'seq'>;
   meta!: EntityTable<MetaEntry, 'key'>;
 
@@ -66,6 +68,21 @@ export class FocusDB extends Dexie {
           .toCollection()
           .modify((row) => {
             if (row.postponedCount === undefined) row.postponedCount = 0;
+          });
+      });
+    this.version(6)
+      .stores({
+        projects: 'id, position',
+        tasks: 'id, date, status, updatedAt, deletedAt, projectId',
+      })
+      .upgrade(async (tx) => {
+        // Tasks stored before projects belong to none.
+        await tx
+          .table<Record<string, unknown>, string>('tasks')
+          .toCollection()
+          .modify((row) => {
+            if (row.projectId === undefined) row.projectId = null;
+            if (row.projectPosition === undefined) row.projectPosition = null;
           });
       });
   }

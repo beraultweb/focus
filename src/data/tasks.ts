@@ -73,6 +73,8 @@ export async function createTask(input: {
     recurrence: null,
     templateId: null,
     postponedCount: 0,
+    projectId: null,
+    projectPosition: null,
     createdAt: ts,
     updatedAt: null,
     clientUpdatedAt: ts,

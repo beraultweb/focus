@@ -5,6 +5,7 @@ import type {
   FocusSession,
   Habit,
   HabitLog,
+  Project,
   Recurrence,
   ReviewSummary,
   Routine,
@@ -42,6 +43,8 @@ export interface TaskRow extends Row {
   recurrence: Recurrence | null;
   template_id: string | null;
   postponed_count: number;
+  project_id: string | null;
+  project_position: number | null;
 }
 
 /** Postgres sends time as 'HH:MM:SS'; the app keeps 'HH:MM'. */
@@ -86,6 +89,8 @@ export function toRow(t: Task, userId: string): TaskRow {
     recurrence: t.recurrence,
     template_id: t.templateId,
     postponed_count: t.postponedCount,
+    project_id: t.projectId,
+    project_position: t.projectPosition,
   };
 }
 
@@ -106,6 +111,8 @@ export function fromRow(r: TaskRow): Task {
     recurrence: r.recurrence,
     templateId: r.template_id,
     postponedCount: r.postponed_count ?? 0,
+    projectId: r.project_id ?? null,
+    projectPosition: r.project_position ?? null,
   };
 }
 
@@ -227,6 +234,26 @@ export const TABLES: Record<SyncedTable, TableSpec> = {
       outcomeNote: (r.outcome_note as string | null) ?? null,
     }),
   },
+  projects: {
+    local: () => db.projects as unknown as Table<Synced, string>,
+    toRow: (s, u) => {
+      const p = s as Project;
+      return {
+        ...common(p, u),
+        name: p.name,
+        target_date: p.targetDate,
+        position: p.position,
+        status: p.status,
+      };
+    },
+    fromRow: (r): Project => ({
+      ...fromCommon(r),
+      name: r.name as string,
+      targetDate: (r.target_date as string | null) ?? null,
+      position: r.position as number,
+      status: r.status as Project['status'],
+    }),
+  },
   day_reviews: {
     local: () => db.dayReviews as unknown as Table<Synced, string>,
     toRow: (row, u) => {
@@ -252,6 +279,7 @@ export const TABLES: Record<SyncedTable, TableSpec> = {
 /** Pull order: parents before children, so a log never arrives before its habit. */
 export const TABLE_ORDER: SyncedTable[] = [
   'settings',
+  'projects',
   'routines',
   'habits',
   'habit_logs',
