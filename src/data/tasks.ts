@@ -21,6 +21,12 @@ const save = (task: Task) => saveRow('tasks', task);
 const update = (id: string, change: (t: Task) => Partial<Task>) =>
   patchRow<Task>('tasks', id, change);
 
+/** A place after every task of the project, so a task added or moved in goes last. */
+export async function nextProjectPosition(projectId: string): Promise<number> {
+  const rows = await db.tasks.where('projectId').equals(projectId).toArray();
+  return rows.reduce((max, t) => Math.max(max, t.projectPosition ?? 0), 0) + 1;
+}
+
 /** At most this many priorities per day (spec §2). */
 export const PRIORITY_MAX = 3;
 
@@ -45,6 +51,7 @@ export async function createTask(input: {
   time?: string | null;
   isPriority?: boolean;
   deadlineAt?: string | null;
+  projectId?: string | null;
 }): Promise<Task> {
   const ts = now();
   let date = input.date ?? (input.deadlineAt ? localDate(new Date(input.deadlineAt)) : null);
@@ -73,8 +80,8 @@ export async function createTask(input: {
     recurrence: null,
     templateId: null,
     postponedCount: 0,
-    projectId: null,
-    projectPosition: null,
+    projectId: input.projectId ?? null,
+    projectPosition: input.projectId ? await nextProjectPosition(input.projectId) : null,
     createdAt: ts,
     updatedAt: null,
     clientUpdatedAt: ts,
@@ -233,8 +240,16 @@ export async function listDoneOn(day: string): Promise<Task[]> {
 }
 
 export async function listInboxTasks(): Promise<Task[]> {
+  // A task whose project is gone, or not synced here yet, stays in sight in « À trier ».
+  const live = new Set((await db.projects.filter((p) => !p.deletedAt).toArray()).map((p) => p.id));
   const rows = await db.tasks
-    .filter((t) => t.date === null && !t.deletedAt && t.recurrence === null)
+    .filter(
+      (t) =>
+        t.date === null &&
+        !t.deletedAt &&
+        t.recurrence === null &&
+        (t.projectId === null || !live.has(t.projectId)),
+    )
     .toArray();
   return rows.sort(byPosition);
 }
