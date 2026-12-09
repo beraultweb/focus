@@ -45,10 +45,15 @@ export function AddTaskSheet({ initial, onClose }: { initial: When; onClose: () 
       />
       <div className="app-chips">
         {WHEN_CHIPS.map((c) => (
-          <Chip key={c.id} icon={c.icon} selected={when === c.id} onClick={() => {
+          <Chip
+            key={c.id}
+            icon={c.icon}
+            selected={when === c.id}
+            onClick={() => {
               setWhen(c.id);
               setAdded(null);
-            }}>
+            }}
+          >
             {c.label}
           </Chip>
         ))}

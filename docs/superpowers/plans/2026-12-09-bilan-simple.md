@@ -33,6 +33,7 @@
 **Files:** Modify `src/data/tasks.ts`, `src/data/reviews.ts`; Test `src/data/tasks.test.ts`, `src/data/reviews.test.ts`.
 
 **Interfaces — Produces:**
+
 - `listLaterTasks(today: string): Promise<Task[]>` and `useLaterTasks(today)` — tasks with `date > today`, not deleted, not dropped, sorted by date then position.
 - `listDoneOn(day: string): Promise<Task[]>` and `useDoneOn(day)` — tasks dated `day` with status done, not deleted, by position.
 - `closeDay(day: string, summary: ReviewSummary, next: string): Promise<void>` — moves every `listUndecided(day)` task to `next` with `postponed: true`, then `validateReview(day, summary)` (no-op if one exists), then `markPlanned(day)`.

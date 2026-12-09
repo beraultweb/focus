@@ -1,10 +1,15 @@
-import type { ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../data/db';
 import { useDayHabits } from '../data/habits';
 import { notifyPriorityLimit } from '../data/priorityEvents';
-import { markPlanned } from '../data/reviews';
-import { createTask, moveTask, setPriority, useDayTasks, useInboxTasks } from '../data/tasks';
+import {
+  createTask,
+  dropTask,
+  moveTask,
+  setPriority,
+  useDayTasks,
+  useInboxTasks,
+} from '../data/tasks';
 import type { Task } from '../data/types';
 import { localDate } from '../lib/dates';
 import { formatDeadline } from '../lib/deadline';
@@ -32,84 +37,112 @@ function useDeadlinesOn(day: string): Task[] | undefined {
   );
 }
 
-function PlanRow({ task }: { task: Task }) {
+function Star({ task, onStar }: { task: Task; onStar: () => void }) {
   return (
-    <li className="app-plan-row">
-      <span className="app-plan-title">{task.title}</span>
-      <IconButton
-        label={`Priorité : ${task.title}`}
-        icon="star"
-        tone="soft"
-        className="app-plan-star"
-        aria-pressed={task.isPriority ? 'true' : 'false'}
-        onClick={() => void (task.isPriority ? setPriority(task.id, false) : starTask(task.id))}
-      />
-    </li>
+    <IconButton
+      label={`Priorité : ${task.title}`}
+      icon="star"
+      tone="soft"
+      className="app-plan-star"
+      aria-pressed={task.isPriority ? 'true' : 'false'}
+      onClick={() => (task.isPriority ? void setPriority(task.id, false) : onStar())}
+    />
   );
 }
 
 /**
- * « Planifier demain », after the review of `day` is validated: priorities, tasks, the inbox,
- * deadlines and habits of `tomorrow` (today when yesterday's review is done in the morning).
+ * The second half of the review: the day after `day` (`next`, today when yesterday's review is
+ * done in the morning). Tasks not finished by `day` are listed with it: they go there on
+ * « C'est prêt » unless dropped, moved elsewhere or starred before.
  */
-export function PlanTomorrow({
+export function PlanNext({
   day,
-  tomorrow,
-  after,
+  next,
+  carried,
+  onLeave,
+  onReschedule,
 }: {
   day: string;
-  tomorrow: string;
-  /** Shown under « C'est prêt » (the way on to today's review after a late one). */
-  after?: ReactNode;
+  next: string;
+  /** Open tasks planned up to `day`, oldest first. */
+  carried: Task[];
+  /** A task of `day` is about to leave it (it still counts in the day's summary). */
+  onLeave: (t: Task) => void;
+  onReschedule: (t: Task) => void;
 }) {
-  const isToday = tomorrow === localDate();
-  const word = isToday ? "Aujourd'hui" : 'Demain';
-  const all = useDayTasks(tomorrow);
+  const word = next === localDate() ? "Aujourd'hui" : 'Demain';
+  const all = useDayTasks(next);
   const inbox = useInboxTasks();
-  const deadlines = useDeadlinesOn(tomorrow);
-  const habits = (useDayHabits(tomorrow) ?? []).flatMap((g) => g.habits);
+  const deadlines = useDeadlinesOn(next);
+  const habits = (useDayHabits(next) ?? []).flatMap((g) => g.habits);
   const refused = usePriorityNotice();
-  const tasks = (all ?? []).filter((t) => t.status !== 'dropped');
+  // While « C'est prêt » moves them, a task can briefly be in both lists: it shows once.
+  const carriedIds = new Set(carried.map((t) => t.id));
+  const tasks = (all ?? []).filter((t) => t.status !== 'dropped' && !carriedIds.has(t.id));
   const priorities = tasks.filter((t) => t.isPriority);
   const others = tasks.filter((t) => !t.isPriority && t.status === 'open');
+  // A task not finished becomes a priority of the next day: it goes there first.
+  const starCarried = async (t: Task) => {
+    onLeave(t);
+    await moveTask(t.id, next, { postponed: true });
+    await starTask(t.id);
+  };
   return (
     <>
-      <p className="app-review-done">Bilan validé</p>
       <div className="en-screen-day app-review-head">
-        <h1>{`${word} · ${lowerFirst(formatDayTitle(tomorrow))}`}</h1>
+        <h2 className="app-review-next">{`${word} · ${lowerFirst(formatDayTitle(next))}`}</h2>
       </div>
       {refused ? (
         <CoachMessage tone="insist" from="Coach">
           {PRIORITY_LIMIT_TEXT}
         </CoachMessage>
       ) : null}
-      <Section label="Priorités" count={priorities.length}>
-        {priorities.length ? (
-          <ul className="en-stack app-list" aria-label="Priorités">
-            {priorities.map((t) => (
-              <PlanRow key={t.id} task={t} />
-            ))}
-          </ul>
-        ) : (
-          <p className="app-muted">Touche l'étoile d'une tâche pour en faire une priorité.</p>
-        )}
-      </Section>
-      <Section label="Tâches" count={others.length}>
-        <ul className="en-stack app-list" aria-label="Tâches">
-          {others.map((t) => (
-            <PlanRow key={t.id} task={t} />
-          ))}
-        </ul>
-        <QuickAdd
-          placeholder={`Ajouter pour ${word.toLowerCase()}…`}
-          onAdd={async ({ title, priority }) => {
-            const t = await createTask({ title, date: tomorrow, isPriority: priority });
-            if (priority && !t.isPriority) notifyPriorityLimit();
-          }}
-        />
-      </Section>
+      <ul className="en-stack app-list" aria-label={word}>
+        {priorities.map((t) => (
+          <li key={t.id} className="app-plan-row">
+            <span className="app-plan-title">{t.title}</span>
+            <Star task={t} onStar={() => void starTask(t.id)} />
+          </li>
+        ))}
+        {carried.map((t) => (
+          <li key={t.id} className="app-plan-row">
+            <button
+              type="button"
+              className="app-plan-title app-plan-open"
+              onClick={() => onReschedule(t)}
+            >
+              {t.title}
+              <span className="app-plan-note">
+                {t.date === day
+                  ? 'pas finie'
+                  : `pas finie · ${lowerFirst(formatDayTitle(t.date!))}`}
+              </span>
+            </button>
+            <Star task={t} onStar={() => void starCarried(t)} />
+            <IconButton
+              label={`Abandonner : ${t.title}`}
+              icon="x"
+              tone="soft"
+              onClick={() => void dropTask(t.id)}
+            />
+          </li>
+        ))}
+        {others.map((t) => (
+          <li key={t.id} className="app-plan-row">
+            <span className="app-plan-title">{t.title}</span>
+            <Star task={t} onStar={() => void starTask(t.id)} />
+          </li>
+        ))}
+      </ul>
+      <QuickAdd
+        placeholder={`Ajouter pour ${word.toLowerCase()}…`}
+        onAdd={async ({ title, priority }) => {
+          const t = await createTask({ title, date: next, isPriority: priority });
+          if (priority && !t.isPriority) notifyPriorityLimit();
+        }}
+      />
       {inbox?.length ? (
-        <Section label="Depuis À trier" count={inbox.length}>
+        <Section label="Depuis À trier" count={inbox.length} defaultOpen={false}>
           <ul className="en-stack app-list" aria-label="Depuis À trier">
             {inbox.map((t) => (
               <li key={t.id} className="app-plan-row">
@@ -117,7 +150,7 @@ export function PlanTomorrow({
                 <Button
                   variant="secondary"
                   aria-label={`Prévoir ${word.toLowerCase()} : ${t.title}`}
-                  onClick={() => void moveTask(t.id, tomorrow)}
+                  onClick={() => void moveTask(t.id, next)}
                 >
                   {word}
                 </Button>
@@ -127,19 +160,19 @@ export function PlanTomorrow({
         </Section>
       ) : null}
       {deadlines?.length ? (
-        <Section label="Échéances" count={deadlines.length}>
+        <Section label="Échéances" count={deadlines.length} defaultOpen={false}>
           <ul className="en-stack app-list" aria-label="Échéances">
             {deadlines.map((t) => (
               <li key={t.id} className="app-plan-row">
                 <span className="app-plan-title">{t.title}</span>
-                <span className="app-muted">{formatDeadline(t.deadlineAt!, tomorrow)}</span>
+                <span className="app-muted">{formatDeadline(t.deadlineAt!, next)}</span>
               </li>
             ))}
           </ul>
         </Section>
       ) : null}
       {habits.length ? (
-        <Section label="Habitudes" count={habits.length}>
+        <Section label="Habitudes" count={habits.length} defaultOpen={false}>
           <ul className="en-stack app-list" aria-label="Habitudes">
             {habits.map((h) => (
               <li key={h.habit.id} className="app-plan-row">
@@ -149,12 +182,6 @@ export function PlanTomorrow({
           </ul>
         </Section>
       ) : null}
-      <div className="app-review-validate">
-        <Button block size="lg" onClick={() => void markPlanned(day)}>
-          C'est prêt
-        </Button>
-        {after}
-      </div>
     </>
   );
 }

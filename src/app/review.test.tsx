@@ -3,11 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { CATALOG } from '../../supabase/functions/_shared/coach.ts';
 import { db } from '../data/db';
 import { finishFocus, startFocus } from '../data/focus';
+import { createHabit } from '../data/habits';
+import { validateReview } from '../data/reviews';
 import { createTask, toggleTask } from '../data/tasks';
 import { fakeDevice } from '../push/fakeDevice';
+import { PRIORITY_LIMIT_TEXT } from './priorityNotice';
 import { Shell } from './Shell';
 
 const D = '2026-12-07'; // a Monday
+const T = '2026-12-08';
 const user = userEvent.setup();
 
 beforeEach(async () => {
@@ -30,13 +34,29 @@ async function openReview() {
   await user.click(screen.getByRole('button', { name: 'Bilan' }));
 }
 
-const ask = (title: string) => screen.findByRole('group', { name: `Que faire de « ${title} » ?` });
 const task = async (title: string) => (await db.tasks.filter((t) => t.title === title).first())!;
+const coach = () => screen.getAllByRole('status').find((el) => el.classList.contains('en-coach'))!;
+const coachSays = () =>
+  coach()
+    .textContent?.replace(/^Coach/, '')
+    .trim();
+const ready = () => screen.findByRole('button', { name: "C'est prêt" });
 
-test('the evening review shows the day and asks for every open task', async () => {
+test('one screen: the day, what was done, and tomorrow with what is not finished', async () => {
   const prio = await createTask({ title: 'Dossier', date: D, isPriority: true });
   await toggleTask(prio.id);
   await createTask({ title: 'Courses', date: D });
+  await createTask({ title: 'Vieille', date: '2026-12-05' });
+  await createTask({ title: 'Banque', date: T });
+  // Yesterday's review is done: the old task waits in today's.
+  await validateReview('2026-12-06', {
+    percent: null,
+    done: 0,
+    total: 0,
+    priorities: { done: 0, total: 0 },
+    focusMin: 0,
+    habits: { done: 0, total: 0 },
+  });
   const s = await startFocus(
     { taskIds: [prio.id], plannedMin: 25, breakMin: 5 },
     new Date(2026, 11, 7, 10, 0),
@@ -49,74 +69,127 @@ test('the evening review shows the day and asks for every open task', async () =
   expect(
     await screen.findByText('Priorités 1/1 · Focus 25 min · Habitudes 0/0'),
   ).toBeInTheDocument();
-  const coach = screen.getAllByRole('status').find((el) => el.classList.contains('en-coach'))!;
-  expect(CATALOG.reviewMid).toContain(coach.textContent?.replace(/^Coach/, '').trim());
-  expect(screen.getByRole('button', { name: 'À décider (1)' })).toBeInTheDocument();
-  expect(await ask('Courses')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Valider le bilan' })).toBeDisabled();
-  expect(screen.getByText('Encore 1 à décider')).toBeInTheDocument();
-});
-
-test('Reporter sends the task to tomorrow and validation records the day', async () => {
-  const done = await createTask({ title: 'Dossier', date: D });
-  await toggleTask(done.id);
-  await createTask({ title: 'Courses', date: D });
-  await openReview();
-  await user.click(within(await ask('Courses')).getByRole('button', { name: /Reporter/ }));
-  await vi.waitFor(async () =>
-    expect(await task('Courses')).toMatchObject({ date: '2026-12-08', postponedCount: 1 }),
+  expect(CATALOG.reviewMid).toContain(coachSays());
+  await user.click(screen.getByRole('button', { name: "Fait aujourd'hui (1)" }));
+  const done = screen.getByRole('list', { name: "Fait aujourd'hui" });
+  expect(within(done).getByText('Dossier')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Demain · mardi 8 décembre' })).toBeInTheDocument();
+  const list = screen.getByRole('list', { name: 'Demain' });
+  expect(within(list).getByText('Banque')).toBeInTheDocument();
+  const courses = within(list).getByRole('button', { name: /^Courses/ });
+  expect(courses).toHaveTextContent('pas finie');
+  expect(within(list).getByRole('button', { name: /^Vieille/ })).toHaveTextContent(
+    'pas finie · samedi 5 décembre',
   );
-  // A postponed task is still a task not done that day.
-  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
-  const validate = screen.getByRole('button', { name: 'Valider le bilan' });
-  await vi.waitFor(() => expect(validate).toBeEnabled());
-  await user.click(validate);
-  await vi.waitFor(async () => expect(await db.dayReviews.count()).toBe(1));
-  const review = (await db.dayReviews.toArray())[0];
-  expect(review).toMatchObject({ date: D, plannedAt: null });
-  expect(review.summary).toMatchObject({ percent: 50, done: 1, total: 2 });
-  expect(await screen.findByText('Bilan validé')).toBeInTheDocument();
+  expect(await ready()).toBeEnabled();
+  expect(screen.queryByRole('button', { name: 'Valider le bilan' })).not.toBeInTheDocument();
 });
 
-test('a task postponed in the review still counts after leaving the tab', async () => {
+test("C'est prêt carries what is not finished and closes the day", async () => {
   const done = await createTask({ title: 'Dossier', date: D });
   await toggleTask(done.id);
   await createTask({ title: 'Courses', date: D });
   await openReview();
-  await user.click(within(await ask('Courses')).getByRole('button', { name: /Reporter/ }));
-  await vi.waitFor(async () => expect((await task('Courses')).date).toBe('2026-12-08'));
+  await user.click(await ready());
+  await vi.waitFor(async () =>
+    expect(await task('Courses')).toMatchObject({ date: T, postponedCount: 1 }),
+  );
+  await vi.waitFor(async () => expect((await db.dayReviews.toArray())[0]?.plannedAt).toBeTruthy());
+  const review = (await db.dayReviews.toArray())[0];
+  expect(review.summary).toMatchObject({ percent: 50, done: 1, total: 2 });
+  expect(await screen.findByText('Demain est prêt.')).toBeInTheDocument();
+  expect(CATALOG.reviewPlanned).toContain(coachSays());
+  // Leaving and coming back shows the closed day.
   await user.click(screen.getByRole('button', { name: "Aujourd'hui" }));
   await user.click(screen.getByRole('button', { name: 'Bilan' }));
-  await screen.findByRole('heading', { name: 'Bilan · lundi 7 décembre' });
+  expect(await screen.findByText('Demain est prêt.')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: "C'est prêt" })).not.toBeInTheDocument();
+});
+
+test('the cross drops a task that will not be done', async () => {
+  await createTask({ title: 'Courses', date: D });
+  await openReview();
+  await user.click(await screen.findByRole('button', { name: 'Abandonner : Courses' }));
+  await vi.waitFor(async () => expect((await task('Courses')).status).toBe('dropped'));
   await vi.waitFor(() =>
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50'),
+    expect(
+      within(screen.getByRole('list', { name: 'Demain' })).queryByText('Courses'),
+    ).not.toBeInTheDocument(),
   );
 });
 
-test('Replanifier offers tomorrow, another day or the inbox', async () => {
+test('tapping a task not finished offers another day, and it still counts', async () => {
+  const done = await createTask({ title: 'Dossier', date: D });
+  await toggleTask(done.id);
   await createTask({ title: 'Courses', date: D });
   await openReview();
-  await user.click(within(await ask('Courses')).getByRole('button', { name: /Replanifier/ }));
+  await user.click(await screen.findByRole('button', { name: /^Courses/ }));
   const sheet = await screen.findByRole('dialog', { name: 'Replanifier' });
-  expect(within(sheet).getByRole('button', { name: 'Demain' })).toBeInTheDocument();
   expect(within(sheet).getByLabelText('Autre jour')).toBeInTheDocument();
   await user.click(within(sheet).getByRole('button', { name: 'À trier' }));
   await vi.waitFor(async () =>
     expect(await task('Courses')).toMatchObject({ date: null, postponedCount: 1 }),
   );
-  await vi.waitFor(() =>
-    expect(screen.queryByRole('dialog', { name: 'Replanifier' })).not.toBeInTheDocument(),
+  expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+  await user.click(await ready());
+  await vi.waitFor(async () =>
+    expect((await db.dayReviews.toArray())[0]?.summary.percent).toBe(50),
+  );
+  expect((await task('Courses')).date).toBeNull();
+});
+
+test('a star on a task not finished makes it a priority of tomorrow', async () => {
+  await createTask({ title: 'Courses', date: D });
+  await openReview();
+  await user.click(await screen.findByRole('button', { name: 'Priorité : Courses' }));
+  await vi.waitFor(async () =>
+    expect(await task('Courses')).toMatchObject({ date: T, isPriority: true, postponedCount: 1 }),
+  );
+  expect(screen.getByRole('button', { name: 'Priorité : Courses' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
   );
 });
 
-test('Abandonner drops the task', async () => {
+test('with three priorities tomorrow, the star is refused but the task moves', async () => {
+  for (const title of ['A', 'B', 'C']) await createTask({ title, date: T, isPriority: true });
   await createTask({ title: 'Courses', date: D });
   await openReview();
-  await user.click(within(await ask('Courses')).getByRole('button', { name: /Abandonner/ }));
-  await vi.waitFor(async () => expect((await task('Courses')).status).toBe('dropped'));
-  await vi.waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Valider le bilan' })).toBeEnabled(),
+  await user.click(await screen.findByRole('button', { name: 'Priorité : Courses' }));
+  expect(await screen.findByText(PRIORITY_LIMIT_TEXT)).toBeInTheDocument();
+  await vi.waitFor(async () =>
+    expect(await task('Courses')).toMatchObject({ date: T, isPriority: false }),
   );
+  expect(
+    within(screen.getByRole('list', { name: 'Demain' })).getByText('Courses'),
+  ).toBeInTheDocument();
+});
+
+test('tomorrow is planned on the same screen', async () => {
+  await createTask({ title: 'Lire', date: null });
+  await createTask({
+    title: 'Rendre le dossier',
+    date: '2026-12-10',
+    deadlineAt: new Date(2026, 11, 8, 14, 0).toISOString(),
+  });
+  await createHabit({ name: 'Courir', days: [2] });
+  await createHabit({ name: 'Yoga', days: [3] });
+  await openReview();
+  await user.type(await screen.findByRole('textbox', { name: 'Nouvelle tâche' }), 'Banque{Enter}');
+  await vi.waitFor(async () => expect((await task('Banque'))?.date).toBe(T));
+  await user.click(screen.getByRole('button', { name: 'Depuis À trier (1)' }));
+  await user.click(screen.getByRole('button', { name: 'Prévoir demain : Lire' }));
+  await vi.waitFor(async () => expect((await task('Lire')).date).toBe(T));
+  const list = screen.getByRole('list', { name: 'Demain' });
+  expect(await within(list).findByText('Lire')).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Échéances (1)' }));
+  expect(
+    within(screen.getByRole('list', { name: 'Échéances' })).getByText(/Rendre le dossier/),
+  ).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Habitudes (1)' }));
+  const habits = screen.getByRole('list', { name: 'Habitudes' });
+  expect(within(habits).getByText('Courir')).toBeInTheDocument();
+  expect(within(habits).queryByText('Yoga')).not.toBeInTheDocument();
 });
 
 test("after midnight the review is still the evening's", async () => {
@@ -126,11 +199,11 @@ test("after midnight the review is still the evening's", async () => {
   expect(
     await screen.findByRole('heading', { name: 'Bilan · lundi 7 décembre' }),
   ).toBeInTheDocument();
-  await user.click(within(await ask('Courses')).getByRole('button', { name: /Reporter/ }));
-  await vi.waitFor(async () => expect((await task('Courses')).date).toBe('2026-12-08'));
+  await user.click(await ready());
+  await vi.waitFor(async () => expect((await task('Courses')).date).toBe(T));
 });
 
-test('yesterday first, then today', async () => {
+test('yesterday in the morning plans today, then today is one tap away', async () => {
   await createTask({ title: 'Du 7', date: D });
   await createTask({ title: 'Du 5', date: '2026-12-05' });
   vi.setSystemTime(new Date(2026, 11, 8, 9, 0));
@@ -138,38 +211,24 @@ test('yesterday first, then today', async () => {
   expect(
     await screen.findByRole('heading', { name: "Bilan d'hier · lundi 7 décembre" }),
   ).toBeInTheDocument();
-  const groups = await screen.findAllByRole('group', { name: /Que faire de/ });
-  expect(groups.map((g) => g.getAttribute('aria-label'))).toEqual([
-    'Que faire de « Du 5 » ?',
-    'Que faire de « Du 7 » ?',
-  ]);
-  await user.click(within(groups[0]).getByRole('button', { name: /Reporter/ }));
-  await user.click(within(groups[1]).getByRole('button', { name: /Reporter/ }));
-  await vi.waitFor(async () => expect((await task('Du 5')).date).toBe('2026-12-08'));
-  // Every task decided: the screen stays on yesterday until it is validated.
   expect(
-    screen.getByRole('heading', { name: "Bilan d'hier · lundi 7 décembre" }),
+    screen.getByRole('heading', { name: "Aujourd'hui · mardi 8 décembre" }),
   ).toBeInTheDocument();
-  const validate = screen.getByRole('button', { name: 'Valider le bilan' });
-  await vi.waitFor(() => expect(validate).toBeEnabled());
-  await user.click(validate);
-  expect(await screen.findByText('Bilan validé')).toBeInTheDocument();
+  const list = screen.getByRole('list', { name: "Aujourd'hui" });
+  expect(
+    within(list)
+      .getAllByRole('button', { name: /^Du / })
+      .map((b) => b.textContent),
+  ).toEqual(['Du 5pas finie · samedi 5 décembre', 'Du 7pas finie']);
+  await user.click(await ready());
+  await vi.waitFor(async () => expect((await task('Du 5')).date).toBe(T));
+  expect(await screen.findByText("Aujourd'hui est prêt.")).toBeInTheDocument();
   expect((await db.dayReviews.toArray()).map((r) => r.date)).toEqual([D]);
-  await user.click(screen.getByRole('button', { name: "Aujourd'hui" }));
-  await user.click(screen.getByRole('button', { name: 'Bilan' }));
+  await user.click(screen.getByRole('button', { name: 'Faire le bilan du jour' }));
   expect(
     await screen.findByRole('heading', { name: 'Bilan · mardi 8 décembre' }),
   ).toBeInTheDocument();
-});
-
-test("in yesterday's review, Replanifier offers today instead of tomorrow", async () => {
-  await createTask({ title: 'Du 7', date: D });
-  vi.setSystemTime(new Date(2026, 11, 8, 9, 0));
-  await openReview();
-  await user.click(within(await ask('Du 7')).getByRole('button', { name: /Replanifier/ }));
-  const sheet = await screen.findByRole('dialog', { name: 'Replanifier' });
-  await user.click(within(sheet).getByRole('button', { name: "Aujourd'hui" }));
-  await vi.waitFor(async () => expect((await task('Du 7')).date).toBe('2026-12-08'));
+  expect(within(screen.getByRole('list', { name: 'Demain' })).getByText('Du 7')).toBeTruthy();
 });
 
 test("the Today banner opens yesterday's review", async () => {
@@ -193,19 +252,20 @@ test('a notification link opens the Bilan', async () => {
   expect(location.search).toBe('');
 });
 
-test("after yesterday's review, today's review is one tap away", async () => {
-  await createTask({ title: 'Du 7', date: D });
-  await createTask({ title: 'Du 8', date: '2026-12-08' });
-  vi.setSystemTime(new Date(2026, 11, 8, 21, 0));
+test('a review validated elsewhere keeps its summary when tomorrow is planned', async () => {
+  await createTask({ title: 'Courses', date: D });
+  await validateReview(D, {
+    percent: 0,
+    done: 0,
+    total: 1,
+    priorities: { done: 0, total: 0 },
+    focusMin: 0,
+    habits: { done: 0, total: 0 },
+  });
   await openReview();
-  await screen.findByRole('heading', { name: "Bilan d'hier · lundi 7 décembre" });
-  await user.click(within(await ask('Du 7')).getByRole('button', { name: /Abandonner/ }));
-  const validate = screen.getByRole('button', { name: 'Valider le bilan' });
-  await vi.waitFor(() => expect(validate).toBeEnabled());
-  await user.click(validate);
-  await user.click(await screen.findByRole('button', { name: 'Faire le bilan du jour' }));
-  expect(
-    await screen.findByRole('heading', { name: 'Bilan · mardi 8 décembre' }),
-  ).toBeInTheDocument();
-  expect(await ask('Du 8')).toBeInTheDocument();
+  expect(await screen.findByRole('list', { name: 'Demain' })).toBeInTheDocument();
+  await user.click(await ready());
+  await vi.waitFor(async () => expect((await db.dayReviews.toArray())[0].plannedAt).toBeTruthy());
+  expect((await db.dayReviews.toArray())[0].summary.percent).toBe(0);
+  expect((await task('Courses')).date).toBe(T);
 });

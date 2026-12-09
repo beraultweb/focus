@@ -91,6 +91,8 @@ Coach : « … »
 
 ### 5.3 Décider les tâches non faites
 
+> **Remplacé le 2026-12-09** (avec le §5.4) par [un bilan sur un seul écran](2026-12-09-bilan-simple-design.md) : les tâches non finies passent au jour suivant par défaut, un seul bouton « C'est prêt ».
+
 - « À décider (N) » liste les tâches **ouvertes datées du jour du bilan ou avant** (même filtre que `listOverdueTasks`, étendu au jour du bilan), avec `ReviewItem` (Encre) :
   - **Reporter** : la tâche passe au lendemain du jour du bilan, **jamais avant aujourd'hui** (le bilan d'hier fait le matin reporte à aujourd'hui).
   - **Replanifier** : une petite feuille avec « Demain », un champ date, et « À trier » (boîte ; à l'étape 2, une tâche de projet retourne dans la liste « à planifier » de son projet).
