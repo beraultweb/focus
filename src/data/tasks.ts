@@ -240,7 +240,8 @@ export async function listDoneOn(day: string): Promise<Task[]> {
 }
 
 export async function listInboxTasks(): Promise<Task[]> {
-  // A task whose project is gone, or not synced here yet, stays in sight in « À trier ».
+  // A task whose project is gone, or not synced here yet, stays in sight in « À trier ». So does
+  // a repeating task's copy taken off its day: the project page lists neither copies nor templates.
   const live = new Set((await db.projects.filter((p) => !p.deletedAt).toArray()).map((p) => p.id));
   const rows = await db.tasks
     .filter(
@@ -248,7 +249,7 @@ export async function listInboxTasks(): Promise<Task[]> {
         t.date === null &&
         !t.deletedAt &&
         t.recurrence === null &&
-        (t.projectId === null || !live.has(t.projectId)),
+        (t.projectId === null || !live.has(t.projectId) || t.templateId !== null),
     )
     .toArray();
   return rows.sort(byPosition);

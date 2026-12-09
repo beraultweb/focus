@@ -8,7 +8,7 @@ import {
   setTaskProject,
   updateProject,
 } from './projects';
-import { createTask, deleteTask, listInboxTasks, toggleTask } from './tasks';
+import { createTask, deleteTask, listInboxTasks, toggleTask, updateTask } from './tasks';
 
 beforeEach(async () => {
   await db.delete();
@@ -96,4 +96,25 @@ test('« À trier » leaves out tasks of a live project, never those of a missin
     'Projet supprimé',
     'Sans projet',
   ]);
+});
+
+test("a repeating task's copy sent to « Un jour » shows in « À trier »", async () => {
+  const p = await createProject({ name: 'Agence IA', targetDate: null });
+  const copy = await createTask({ title: 'Veille', date: '2026-12-09', projectId: p.id });
+  await db.tasks.update(copy.id, { templateId: 'tpl' });
+  await db.tasks.update(copy.id, { date: null });
+  expect((await listInboxTasks()).map((t) => t.title)).toEqual(['Veille']);
+});
+
+test('closing a project stops its repeating task or hands it to « À trier »', async () => {
+  const p = await createProject({ name: 'Agence IA', targetDate: null });
+  const tpl = await createTask({ title: 'Veille', date: null, projectId: p.id });
+  await updateTask(tpl.id, { recurrence: { freq: 'daily' } });
+  await closeProject(p.id, 'archived', 'drop');
+  expect((await get(tpl.id)).deletedAt).not.toBeNull();
+  const q = await createProject({ name: 'Mémoire', targetDate: null });
+  const kept = await createTask({ title: 'Lecture', date: null, projectId: q.id });
+  await updateTask(kept.id, { recurrence: { freq: 'daily' } });
+  await closeProject(q.id, 'done', 'inbox');
+  expect(await get(kept.id)).toMatchObject({ projectId: null, deletedAt: null });
 });

@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { newId } from '../lib/id';
 import { nextTasks } from '../lib/projects';
 import { db } from './db';
-import { dropTask, nextProjectPosition } from './tasks';
+import { deleteTask, dropTask, nextProjectPosition } from './tasks';
 import type { Project, Task } from './types';
 import { patchRow, saveRow } from './write';
 
@@ -51,7 +51,8 @@ export function updateProject(
 
 /**
  * Finishes or archives a project. Its open tasks never vanish with it: they go back to
- * « À trier » (keeping their day) or are dropped, as the user chose.
+ * « À trier » (keeping their day) or are dropped, as the user chose. A repeating task follows
+ * the same choice: handed to « À trier », or deleted so that it stops making copies.
  */
 export async function closeProject(
   id: string,
@@ -64,7 +65,7 @@ export async function closeProject(
     .filter((t) => t.status === 'open' && !t.deletedAt)
     .toArray();
   for (const t of open) {
-    if (openTasks === 'drop') await dropTask(t.id);
+    if (openTasks === 'drop') await (t.recurrence !== null ? deleteTask(t.id) : dropTask(t.id));
     else await updateTask(t.id, () => ({ projectId: null, projectPosition: null }));
   }
   await update(id, () => ({ status }));

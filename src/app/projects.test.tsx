@@ -99,3 +99,17 @@ test('a task added as « Un jour » is said to be in « À trier »', async () =
   await user.type(within(sheet).getByRole('textbox', { name: 'Nouvelle tâche' }), 'Lire{Enter}');
   expect(await within(sheet).findByText('Ajoutée dans À trier.')).toBeInTheDocument();
 });
+
+test('the closing question counts a repeating task once, not its copies', async () => {
+  const p = await createProject({ name: 'Agence IA', targetDate: null });
+  await createTask({ title: 'Logo', date: null, projectId: p.id });
+  const tpl = await createTask({ title: 'Veille', date: null, projectId: p.id });
+  await db.tasks.update(tpl.id, { recurrence: { freq: 'daily' } });
+  const copy = await createTask({ title: 'Veille', date: '2026-12-09', projectId: p.id });
+  await db.tasks.update(copy.id, { templateId: tpl.id });
+  render(<ProjectSheet project={p} onClose={() => {}} />);
+  await user.click(screen.getByRole('button', { name: 'Archiver' }));
+  expect(
+    await screen.findByText('Il reste 2 tâches ouvertes. Où vont-elles ?'),
+  ).toBeInTheDocument();
+});

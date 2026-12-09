@@ -8,6 +8,7 @@ import {
   updateProject,
 } from '../data/projects';
 import type { Project } from '../data/types';
+import { countsInProject } from '../lib/projects';
 import { Button } from '../ui/encre';
 import { Sheet } from './Sheet';
 
@@ -66,7 +67,10 @@ function EditProject({ project, onClose }: { project: Project; onClose: () => vo
     null,
   );
   const ask = async (status: 'done' | 'archived') => {
-    const open = (await listProjectTasks(project.id)).filter((t) => t.status === 'open').length;
+    // Open tasks and repeating tasks; a repeating task's copies follow it without being counted.
+    const open = (await listProjectTasks(project.id)).filter(
+      (t) => t.status === 'open' && (countsInProject(t) || t.recurrence !== null),
+    ).length;
     if (open) setClosing({ status, open });
     else await close(status);
   };
