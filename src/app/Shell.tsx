@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { focusState } from '../../supabase/functions/_shared/focus.ts';
 import { db } from '../data/db';
@@ -14,6 +14,7 @@ import { AddHabitSheet, HabitSheet } from './HabitSheet';
 import { HabitsScreen } from './HabitsScreen';
 import { RoutineSheet } from './RoutineSheet';
 import { SettingsSheet } from './SettingsSheet';
+import { ProjectScreen } from './ProjectScreen';
 import { ProjectsScreen } from './ProjectsScreen';
 import { ReviewScreen } from './ReviewScreen';
 import { SyncBadge } from './SyncBadge';
@@ -33,7 +34,7 @@ const TABS: TabItem[] = [
 export function Shell() {
   const [tab, setTabState] = useState<Tab>('today');
   // The project whose page is open in the Projets tab; changing tab goes back to the list.
-  const [, setProjectId] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(null);
   const setTab = (next: Tab) => {
     setTabState(next);
     setProjectId(null);
@@ -57,6 +58,7 @@ export function Shell() {
     setFocusFrom((f) => ({ taskId: taskId ?? null, n: f.n + 1 }));
     setTab('focus');
   };
+  const closeProject = useCallback(() => setProjectId(null), []);
   const canAdd = tab === 'today' || tab === 'projects' || tab === 'habits';
   /** A notification's task may not be on the device yet (today's occurrence, a pull in progress). */
   async function openLinkedTask(id: string) {
@@ -114,7 +116,12 @@ export function Shell() {
           onReview={() => setTab('review')}
         />
       ) : null}
-      {tab === 'projects' ? <ProjectsScreen onOpen={onOpen} onOpenProject={setProjectId} /> : null}
+      {tab === 'projects' && projectId ? (
+        <ProjectScreen id={projectId} onOpen={onOpen} onBack={closeProject} />
+      ) : null}
+      {tab === 'projects' && !projectId ? (
+        <ProjectsScreen onOpen={onOpen} onOpenProject={setProjectId} />
+      ) : null}
       {tab === 'habits' ? (
         <HabitsScreen
           onAdd={(id) => setAddingHabit({ routineId: id })}
@@ -130,6 +137,7 @@ export function Shell() {
       {adding ? (
         <AddTaskSheet
           initial={tab === 'projects' ? 'someday' : 'today'}
+          projectId={tab === 'projects' ? projectId : null}
           onClose={() => setAdding(false)}
         />
       ) : null}

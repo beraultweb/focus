@@ -599,3 +599,36 @@ select.app-input {
 .app-project-row .en-bar {
   margin: var(--space-1) 0;
 }
+.app-project-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.app-project-summary {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.app-project-fact + .app-project-fact::before {
+  content: ' · ';
+}
+.app-next-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.app-next-row > :first-child {
+  flex: 1;
+  min-width: 0;
+}
+.app-next-moves {
+  display: flex;
+  flex-direction: column;
+}
+.app-up svg {
+  transform: rotate(180deg);
+}
+.app-next-moves button:disabled {
+  opacity: 0.3;
+}

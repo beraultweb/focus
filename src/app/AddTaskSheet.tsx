@@ -9,8 +9,8 @@ import { Sheet } from './Sheet';
 import { WHEN_CHIPS, planFor, type When } from './when';
 
 /** Where a task went when it does not show behind the sheet (a deadline or a star can move it). */
-function addedTo(date: string | null, today: string): string | null {
-  if (date === null) return 'Ajoutée dans À trier.';
+function addedTo(date: string | null, today: string, inProject: boolean): string | null {
+  if (date === null) return inProject ? 'Ajoutée au projet.' : 'Ajoutée dans À trier.';
   if (date <= today) return null;
   if (date === addDays(today, 1)) return 'Ajoutée pour demain.';
   const day = formatDayTitle(date);
@@ -18,7 +18,16 @@ function addedTo(date: string | null, today: string): string | null {
 }
 
 /** Type, Enter: the task is added and the field is ready for the next one. */
-export function AddTaskSheet({ initial, onClose }: { initial: When; onClose: () => void }) {
+export function AddTaskSheet({
+  initial,
+  projectId = null,
+  onClose,
+}: {
+  initial: When;
+  /** The project whose page is open: a task added there goes in it. */
+  projectId?: string | null;
+  onClose: () => void;
+}) {
   const [when, setWhen] = useState<When>(initial);
   const [deadline, setDeadline] = useState('');
   // Where the last task went, when it is not today: it does not show behind the sheet.
@@ -37,9 +46,10 @@ export function AddTaskSheet({ initial, onClose }: { initial: When; onClose: () 
             time: plan.time,
             isPriority: priority,
             deadlineAt: fromLocalInput(deadline),
+            projectId,
           });
           setDeadline('');
-          setAdded(addedTo(task.date, today));
+          setAdded(addedTo(task.date, today, projectId !== null));
           if (priority && !task.isPriority) notifyPriorityLimit();
         }}
       />
