@@ -644,3 +644,52 @@ select.app-input {
   text-transform: uppercase;
   color: var(--ink-muted);
 }
+/* Week review: the switch, the title between its arrows, and the seven day bars. */
+.app-review-mode {
+  margin-bottom: var(--space-3);
+}
+.app-week-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.app-week-head h1 {
+  flex: 1;
+  text-align: center;
+}
+.app-week-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: var(--space-2);
+  list-style: none;
+  padding: 0;
+  margin: var(--space-3) 0;
+}
+.app-week-days li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+.app-week-bar {
+  display: flex;
+  align-items: flex-end;
+  width: 100%;
+  max-width: 28px;
+  height: 64px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-200);
+  overflow: hidden;
+}
+.app-week-bar > i {
+  display: block;
+  width: 100%;
+  background: var(--accent);
+}
+.app-week-letter {
+  font-weight: 600;
+  color: var(--ink);
+}
