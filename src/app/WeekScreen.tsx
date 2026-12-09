@@ -47,7 +47,7 @@ export function WeekScreen({ due, current }: { due: string | null; current: stri
           onClick={() => setShown((m) => addDays(m, 7))}
         />
       </div>
-      <WeekSummary monday={shown} />
+      <WeekSummary monday={shown} current={current} />
       {closed && shown === closed ? <p className="app-review-done">Ta semaine est prête.</p> : null}
       {prepare && closed !== shown ? (
         <PrepareWeek reviewed={shown} current={current} onClosed={() => setClosed(shown)} />
@@ -56,7 +56,7 @@ export function WeekScreen({ due, current }: { due: string | null; current: stri
   );
 }
 
-function WeekSummary({ monday }: { monday: string }) {
+function WeekSummary({ monday, current }: { monday: string; current: string }) {
   const now = useNow();
   const days = useWeekDays(monday, now);
   const projects = useProjects();
@@ -70,7 +70,8 @@ function WeekSummary({ monday }: { monday: string }) {
     [],
   );
   if (!days || !projects || !tasks || !sessions || !postponed) return null;
-  const sum = weekSummary(days.map((d) => d.summary));
+  // Days still to come in the current week do not count yet.
+  const sum = weekSummary(days.filter((d) => d.date <= current).map((d) => d.summary));
   const end = addDays(monday, 6);
   const inWeek = (iso: string | null) => {
     if (!iso) return false;
@@ -90,8 +91,10 @@ function WeekSummary({ monday }: { monday: string }) {
     <>
       <ul className="app-week-days" aria-label="Jours de la semaine">
         {days.map((d, i) => {
-          const pct = d.summary.percent;
-          const label = `${formatDayTitle(d.date)} : ${pct === null ? 'rien de prévu' : `${pct} %`}${d.validated ? ', bilan fait' : ''}`;
+          const future = d.date > current;
+          const pct = future ? null : d.summary.percent;
+          const state = future ? 'à venir' : pct === null ? 'rien de prévu' : `${pct} %`;
+          const label = `${formatDayTitle(d.date)} : ${state}${d.validated ? ', bilan fait' : ''}`;
           return (
             <li key={d.date} aria-label={label} title={label}>
               <span className="app-week-bar">

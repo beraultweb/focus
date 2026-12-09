@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { db } from './db';
-import { createTask, toggleTask } from './tasks';
+import { createTask, moveTask, toggleTask, updateTask } from './tasks';
 import { closeWeek, listWeekDays, listWeekTasks, setWeekOf } from './weeks';
 
 beforeEach(async () => {
@@ -42,4 +42,21 @@ test('a day without a review still has its percentage in the week', async () => 
   expect(days[1]).toMatchObject({ date: '2026-12-08', validated: false });
   expect(days[1].summary.percent).toBe(50);
   expect(days[0].summary.percent).toBeNull();
+});
+
+test('a week task given a day, then sent to À trier, does not come back into the week', async () => {
+  const t = await createTask({ title: 'Site', date: null });
+  await setWeekOf(t.id, '2026-12-07');
+  await moveTask(t.id, '2026-12-14');
+  await moveTask(t.id, null);
+  expect(await listWeekTasks('2026-12-21')).toEqual([]);
+  expect((await db.tasks.get(t.id))!.weekOf).toBeNull();
+});
+
+test('a week task made repeating leaves the week', async () => {
+  const t = await createTask({ title: 'Sport', date: null });
+  await setWeekOf(t.id, '2026-12-07');
+  await updateTask(t.id, { recurrence: { freq: 'daily' } });
+  expect(await listWeekTasks('2026-12-13')).toEqual([]);
+  expect((await db.tasks.get(t.id))!.weekOf).toBeNull();
 });

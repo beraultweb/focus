@@ -4,7 +4,7 @@ import { db } from '../data/db';
 import { createProject } from '../data/projects';
 import { validateReview } from '../data/reviews';
 import { createTask, toggleTask } from '../data/tasks';
-import { setWeekOf } from '../data/weeks';
+import { closeWeek, setWeekOf } from '../data/weeks';
 import { fakeDevice } from '../push/fakeDevice';
 import { Shell } from './Shell';
 
@@ -119,4 +119,16 @@ test("on Sunday the day's review, once ready, leads to the week", async () => {
   expect(
     await screen.findByRole('heading', { name: 'Ta semaine · 7 → 13 décembre' }),
   ).toBeInTheDocument();
+});
+
+test('mid-week, the days still to come do not count yet', async () => {
+  vi.setSystemTime(new Date(2026, 11, 16, 21, 0)); // Wednesday 16 December
+  await closeWeek('2026-12-07', '2026-12-14');
+  const done = await createTask({ title: 'Fait', date: '2026-12-15', isPriority: true });
+  await toggleTask(done.id);
+  await createTask({ title: 'Vendredi', date: '2026-12-18', isPriority: true });
+  await openWeek();
+  const days = await screen.findByRole('list', { name: 'Jours de la semaine' });
+  expect(within(days).getByLabelText('Vendredi 18 décembre : à venir')).toBeInTheDocument();
+  expect(screen.getByText(/^Priorités 1\/1 · /)).toBeInTheDocument();
 });

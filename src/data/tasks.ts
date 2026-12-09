@@ -128,6 +128,8 @@ export async function updateTask(id: string, patch: TaskPatch): Promise<void> {
     const next: Partial<Task> = { ...patch };
     if (patch.title !== undefined) next.title = patch.title.trim().slice(0, TITLE_MAX) || t.title;
     if (target !== t.date) next.date = target;
+    // Given a day, taken off its day, or made repeating: it leaves the week it was picked for.
+    if (target !== t.date || patch.recurrence) next.weekOf = null;
     // A template has no deadline of its own (the field is hidden for it).
     if (patch.recurrence) next.deadlineAt = null;
     if (patch.deadlineAt === null || patch.recurrence) next.needsPrep = false;
@@ -179,6 +181,8 @@ export async function moveTask(
   const dropStar = await losesStar(before, date);
   return update(id, (t) => ({
     date,
+    // Planned on a day or sent back to À trier: the task leaves the week it was picked for.
+    weekOf: null,
     ...(dropStar ? { isPriority: false } : {}),
     ...(opts.postponed ? { postponedCount: (t.postponedCount ?? 0) + 1 } : {}),
   }));

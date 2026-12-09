@@ -32,6 +32,7 @@ export async function listWeekTasks(day: string): Promise<Task[]> {
         t.weekOf !== null &&
         t.weekOf <= monday &&
         t.date === null &&
+        t.recurrence === null &&
         t.status === 'open' &&
         !t.deletedAt,
     )

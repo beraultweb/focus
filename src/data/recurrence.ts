@@ -38,6 +38,7 @@ export async function ensureOccurrences(date: string): Promise<number> {
       status: 'open',
       doneAt: null,
       recurrence: null,
+      weekOf: null,
       templateId: tpl.id,
       postponedCount: 0,
       createdAt: new Date().toISOString(),
