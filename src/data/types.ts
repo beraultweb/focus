@@ -11,7 +11,14 @@ export interface Recurrence {
 
 /** The tables the sync engine keeps in step with Supabase (server names). */
 export type SyncedTable =
-  'tasks' | 'routines' | 'habits' | 'habit_logs' | 'settings' | 'focus_sessions' | 'day_reviews';
+  | 'tasks'
+  | 'routines'
+  | 'habits'
+  | 'habit_logs'
+  | 'settings'
+  | 'focus_sessions'
+  | 'day_reviews'
+  | 'projects';
 
 /** Columns every synced row has. */
 export interface Synced {
@@ -40,6 +47,19 @@ export interface Task extends Synced {
   templateId: string | null;
   /** How many times the task was pushed to a later day or back to the inbox. */
   postponedCount: number;
+  /** The project the task belongs to, and its place in the project's list. */
+  projectId: string | null;
+  projectPosition: number | null;
+}
+
+export type ProjectStatus = 'active' | 'done' | 'archived';
+
+/** A list of tasks written in advance. Mirrors public.projects in camelCase. */
+export interface Project extends Synced {
+  name: string;
+  targetDate: string | null; // 'YYYY-MM-DD'
+  position: number;
+  status: ProjectStatus;
 }
 
 export interface Routine extends Synced {

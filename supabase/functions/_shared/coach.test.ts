@@ -206,3 +206,29 @@ describe('the focus coach', () => {
     expect(say(s, t('10:01'))).toBe(say(s, t('10:09')));
   });
 });
+
+test('the project words use only their own placeholders, all filled', () => {
+  const own: Partial<Record<CoachSituation, string[]>> = {
+    projectIdle: ['{title}'],
+    projectTarget: ['{title}', '{left}', '{days}'],
+  };
+  for (const [situation, allowed] of Object.entries(own)) {
+    const variants = CATALOG[situation as CoachSituation];
+    expect(variants?.length, situation).toBeGreaterThanOrEqual(3);
+    for (const v of variants) {
+      for (const p of v.match(/\{\w+\}/g) ?? []) expect(allowed, v).toContain(p);
+      for (const p of allowed) expect(v, situation).toContain(p);
+    }
+  }
+  for (let nth = 0; nth < 3; nth++) {
+    const text = coachText('projectTarget', 'p', nth, {
+      title: 'Agence IA',
+      left: '3 tâches',
+      days: '12 jours',
+    });
+    expect(text).not.toContain('{');
+  }
+  expect(CATALOG.projectIdle[0]).toBe(
+    '{title} : rien de prévu cette semaine. On met quelque chose demain ?',
+  );
+});

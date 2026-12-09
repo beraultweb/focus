@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ensureOccurrences } from '../data/recurrence';
+import { setTaskProject, useProjects } from '../data/projects';
 import { deleteTask, setPriority, updateTask } from '../data/tasks';
 import type { Task } from '../data/types';
 import { fromLocalInput, localDate, toLocalInput } from '../lib/dates';
@@ -25,6 +26,10 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
   const refused = usePriorityNotice();
   const now = useNow();
   const settings = useSettings();
+  // Active projects, and the task's own even when it is closed.
+  const projects = (useProjects() ?? []).filter(
+    (p) => p.status === 'active' || p.id === task.projectId,
+  );
   const next = nextReminder(task.id, now, {
     settings,
     tasks: [task],
@@ -133,6 +138,22 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
           <p className="app-muted">{formatNextReminder(next ?? null, now, settings.timezone)}</p>
         </>
       )}
+
+      <label className="app-field">
+        <span className="app-field-label">Projet</span>
+        <select
+          className="app-input"
+          value={task.projectId ?? ''}
+          onChange={(e) => void setTaskProject(task.id, e.target.value || null)}
+        >
+          <option value="">Aucun</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <fieldset className="app-field">
         <legend className="app-field-label">Durée</legend>

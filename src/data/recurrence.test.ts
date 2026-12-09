@@ -120,3 +120,12 @@ test('templates are not listed in the inbox', async () => {
   expect((await listInboxTasks()).map((t) => t.id)).toEqual([inbox.id]);
   expect((await listTemplates()).map((t) => t.id)).toEqual([tpl.id]);
 });
+
+test("an occurrence belongs to its template's project", async () => {
+  const tpl = await template('Veille', { freq: 'daily' });
+  await db.tasks.update(tpl.id, { projectId: 'p1', projectPosition: 1 });
+  await ensureOccurrences('2026-12-20');
+  expect(await db.tasks.get(occurrenceId(tpl.id, '2026-12-20'))).toMatchObject({
+    projectId: 'p1',
+  });
+});

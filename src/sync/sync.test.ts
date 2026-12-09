@@ -11,8 +11,8 @@ import {
   type Row,
   type SyncBackend,
 } from './backend';
-import { fromRow, TABLES, toRow, type TaskRow } from './tables';
-import type { DayReview, FocusSession, Settings } from '../data/types';
+import { fromRow, TABLE_ORDER, TABLES, toRow, type TaskRow } from './tables';
+import type { DayReview, FocusSession, Project, Settings } from '../data/types';
 import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/settings.ts';
 import { applyRemote } from './apply';
 import { pullChanges } from './pull';
@@ -32,6 +32,7 @@ function fakeBackend() {
     settings: new Map(),
     focus_sessions: new Map(),
     day_reviews: new Map(),
+    projects: new Map(),
   };
   let clock = Date.parse('2026-12-03T12:00:00Z');
   const stamp = () => new Date(clock++).toISOString();
@@ -80,6 +81,8 @@ function remoteRow(over: Partial<TaskRow>): TaskRow {
     needs_prep: false,
     is_priority: false,
     postponed_count: 0,
+    project_id: null,
+    project_position: null,
     estimate_min: null,
     status: 'open',
     done_at: null,
@@ -492,4 +495,49 @@ test('upgrading to version 5 gives tasks a zero count', async () => {
   v4.close();
   await db.open();
   expect(await db.tasks.get('t1')).toMatchObject({ title: 'Ancienne', postponedCount: 0 });
+});
+
+test('projects and a task in a project round-trip', async () => {
+  const p: Project = {
+    id: 'p1',
+    userId: USER,
+    name: 'Agence IA',
+    targetDate: '2027-01-31',
+    position: 2,
+    status: 'active',
+    createdAt: '2026-12-09T10:00:00.000Z',
+    updatedAt: null,
+    clientUpdatedAt: '2026-12-09T10:00:00.000Z',
+    deletedAt: null,
+  };
+  const row = TABLES.projects.toRow(p, USER);
+  expect(row).toMatchObject({ name: 'Agence IA', target_date: '2027-01-31', status: 'active' });
+  expect(TABLES.projects.fromRow({ ...row, updated_at: null })).toEqual(p);
+  const t = await createTask({ title: 'Logo', date: null });
+  expect(t).toMatchObject({ projectId: null, projectPosition: null });
+  const inProject = { ...t, projectId: 'p1', projectPosition: 3.5 };
+  expect(toRow(inProject, USER)).toMatchObject({ project_id: 'p1', project_position: 3.5 });
+  expect(fromRow(toRow(inProject, USER))).toEqual({ ...inProject, userId: USER });
+});
+
+test('a project is pushed before the tasks that point to it', () => {
+  expect(TABLE_ORDER).toContain('projects');
+  expect(TABLE_ORDER.indexOf('projects')).toBeLessThan(TABLE_ORDER.indexOf('tasks'));
+});
+
+test('upgrading to version 6 puts old tasks in no project', async () => {
+  db.close();
+  await Dexie.delete('focus');
+  const v5 = new Dexie('focus');
+  v5.version(1).stores({
+    tasks: 'id, date, status, updatedAt, deletedAt',
+    outbox: '++seq, rowId',
+    meta: 'key',
+  });
+  v5.version(5).stores({ dayReviews: 'id, date' });
+  await v5.open();
+  await v5.table('tasks').put({ id: 't1', title: 'Ancienne', date: null, postponedCount: 0 });
+  v5.close();
+  await db.open();
+  expect(await db.tasks.get('t1')).toMatchObject({ projectId: null, projectPosition: null });
 });

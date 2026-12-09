@@ -44,8 +44,8 @@ test('a deadline can be given when the task is created', async () => {
   );
   await vi.waitFor(async () => expect(await byTitle('Rapport')).toBeTruthy());
   expect((await byTitle('Rapport'))?.deadlineAt).toBe(new Date(`${today()}T18:00`).toISOString());
-  // The next task starts without it.
-  expect(field).toHaveValue('');
+  // The next task starts without it (cleared once the save is done).
+  await vi.waitFor(() => expect(field).toHaveValue(''));
 });
 
 test('the star in quick add makes a priority, a fourth is refused', async () => {
@@ -107,7 +107,8 @@ test('choosing "Certains jours" turns the task into a recurring template', async
     }),
   );
   await userEvent.click(within(sheet).getByRole('button', { name: 'Fermer' }));
-  await userEvent.click(screen.getByRole('button', { name: /boîte/i }));
+  await userEvent.click(screen.getByRole('button', { name: 'Projets' }));
+  await userEvent.click(await screen.findByRole('button', { name: /^À trier/ }));
   const list = await screen.findByRole('list', { name: 'Tâches récurrentes' });
   expect(within(list).getByText('Sport')).toBeInTheDocument();
   expect(within(list).getByText('Lun., mer., ven.')).toBeInTheDocument();

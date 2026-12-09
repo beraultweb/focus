@@ -4,6 +4,7 @@ import { CATALOG } from '../../supabase/functions/_shared/coach.ts';
 import { db } from '../data/db';
 import { finishFocus, startFocus } from '../data/focus';
 import { createHabit } from '../data/habits';
+import { createProject } from '../data/projects';
 import { validateReview } from '../data/reviews';
 import { createTask, toggleTask } from '../data/tasks';
 import { fakeDevice } from '../push/fakeDevice';
@@ -41,6 +42,12 @@ const coachSays = () =>
     .textContent?.replace(/^Coach/, '')
     .trim();
 const ready = () => screen.findByRole('button', { name: "C'est prêt" });
+/** The coach's line about a project, under « Prochaines de tes projets ». */
+const projectCoachSays = (name: string) =>
+  screen
+    .getAllByRole('status')
+    .map((el) => el.textContent?.replace(/^Coach/, '').trim())
+    .find((t) => t?.includes(name));
 
 test('one screen: the day, what was done, and tomorrow with what is not finished', async () => {
   const prio = await createTask({ title: 'Dossier', date: D, isPriority: true });
@@ -270,4 +277,40 @@ test('a review validated elsewhere keeps its summary when tomorrow is planned', 
   await vi.waitFor(async () => expect((await db.dayReviews.toArray())[0].plannedAt).toBeTruthy());
   expect((await db.dayReviews.toArray())[0].summary.percent).toBe(0);
   expect((await task('Courses')).date).toBe(T);
+});
+
+test("the review offers each active project's next two tasks for tomorrow", async () => {
+  const p = await createProject({ name: 'Agence IA', targetDate: null });
+  for (const title of ['Logo', 'Site', 'Devis']) {
+    await createTask({ title, date: null, projectId: p.id });
+  }
+  const done = await createProject({ name: 'Ancien', targetDate: null });
+  await createTask({ title: 'Archives', date: null, projectId: done.id });
+  await db.projects.update(done.id, { status: 'done' });
+  await openReview();
+  const list = await screen.findByRole('list', { name: 'Agence IA' });
+  expect(within(list).getByText('Logo')).toBeInTheDocument();
+  expect(within(list).getByText('Site')).toBeInTheDocument();
+  expect(within(list).queryByText('Devis')).not.toBeInTheDocument();
+  expect(screen.queryByText('Archives')).not.toBeInTheDocument();
+  const idle = CATALOG.projectIdle.map((v) => v.replace('{title}', 'Agence IA'));
+  expect(idle).toContain(projectCoachSays('Agence IA'));
+  await user.click(within(list).getByRole('button', { name: 'Prévoir demain : Logo' }));
+  await vi.waitFor(async () => expect((await task('Logo')).date).toBe(T));
+  expect(await within(list).findByText('Devis')).toBeInTheDocument();
+  const tomorrow = screen.getByRole('list', { name: 'Demain' });
+  expect(within(tomorrow).getByText('Logo')).toBeInTheDocument();
+  await vi.waitFor(() => expect(idle).not.toContain(projectCoachSays('Agence IA')));
+});
+
+test('with something planned, the coach counts what is left before the target date', async () => {
+  const p = await createProject({ name: 'Mémoire', targetDate: '2026-12-20' });
+  await createTask({ title: 'Plan', date: '2026-12-10', projectId: p.id });
+  await createTask({ title: 'Intro', date: null, projectId: p.id });
+  await openReview();
+  expect(await screen.findByRole('list', { name: 'Mémoire' })).toBeInTheDocument();
+  const said = CATALOG.projectTarget.map((v) =>
+    v.replace('{title}', 'Mémoire').replace('{left}', '2 tâches').replace('{days}', '12 jours'),
+  );
+  expect(said).toContain(projectCoachSays('Mémoire'));
 });
