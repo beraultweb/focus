@@ -18,7 +18,8 @@ export type SyncedTable =
   | 'settings'
   | 'focus_sessions'
   | 'day_reviews'
-  | 'projects';
+  | 'projects'
+  | 'week_reviews';
 
 /** Columns every synced row has. */
 export interface Synced {
@@ -50,6 +51,14 @@ export interface Task extends Synced {
   /** The project the task belongs to, and its place in the project's list. */
   projectId: string | null;
   projectPosition: number | null;
+  /** The Monday of the week the task was picked for, while it has no day. */
+  weekOf: string | null;
+}
+
+/** A reviewed week (Monday to Sunday). Mirrors public.week_reviews in camelCase. */
+export interface WeekReview extends Synced {
+  weekOf: string; // the Monday
+  validatedAt: string;
 }
 
 export type ProjectStatus = 'active' | 'done' | 'archived';

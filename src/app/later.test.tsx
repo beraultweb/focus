@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { db } from '../data/db';
 import { createTask, dropTask } from '../data/tasks';
 import { fakeDevice } from '../push/fakeDevice';
+import { setWeekOf } from '../data/weeks';
 import { Shell } from './Shell';
 
 const user = userEvent.setup();
@@ -68,4 +69,16 @@ test('a task with only a deadline says the day it went to', async () => {
   await user.type(within(sheet).getByLabelText(/Échéance/), '2026-12-10T18:00');
   await user.type(within(sheet).getByRole('textbox', { name: 'Nouvelle tâche' }), 'Rendu{Enter}');
   expect(await within(sheet).findByText('Ajoutée pour jeudi 10 décembre.')).toBeInTheDocument();
+});
+
+test("a task picked for this week waits in a folded « Cette semaine », next week's does not", async () => {
+  const now = await createTask({ title: 'Site', date: null });
+  await setWeekOf(now.id, '2026-12-07');
+  const next = await createTask({ title: 'Devis', date: null });
+  await setWeekOf(next.id, '2026-12-14');
+  render(<Shell />);
+  await user.click(await screen.findByRole('button', { name: 'Cette semaine (1)' }));
+  const list = screen.getByRole('list', { name: 'Cette semaine' });
+  expect(within(list).getByText('Site')).toBeInTheDocument();
+  expect(screen.queryByText('Devis')).not.toBeInTheDocument();
 });

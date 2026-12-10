@@ -7,10 +7,13 @@ import { addDays, localDate } from '../lib/dates';
 import { formatDayTitle, formatDuration } from '../lib/format';
 import { pickReviewDay, postponeDate, reviewDay } from '../lib/review';
 import { useNow } from '../lib/useToday';
-import { Button, CoachMessage, DayProgress } from '../ui/encre';
+import { useWeekReview } from '../data/weeks';
+import { mondayOf, weekToReview } from '../lib/week';
+import { Button, CoachMessage, DayProgress, SegmentedControl } from '../ui/encre';
 import { PlanNext } from './PlanTomorrow';
 import { RescheduleSheet } from './RescheduleSheet';
 import { Section } from './Section';
+import { WeekScreen } from './WeekScreen';
 
 const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 
@@ -21,6 +24,52 @@ const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
 export function ReviewScreen() {
   const now = useNow();
   const current = reviewDay(now);
+  const [mode, setMode] = useState<'day' | 'week'>('day');
+  const thisWeek = useWeekReview(mondayOf(current));
+  const lastWeek = useWeekReview(addDays(mondayOf(current), -7));
+  if (thisWeek === undefined || lastWeek === undefined) return null;
+  const due = weekToReview(current, lastWeek !== null, thisWeek !== null);
+  return (
+    <>
+      <SegmentedControl
+        label="Bilan"
+        className="app-review-mode"
+        options={[
+          { value: 'day', label: 'Jour' },
+          { value: 'week', label: 'Semaine' },
+        ]}
+        value={mode}
+        onChange={(v) => setMode(v as 'day' | 'week')}
+      />
+      {mode === 'week' ? (
+        <WeekScreen due={due} current={current} />
+      ) : (
+        <DayReviews
+          current={current}
+          weekButton={
+            due === null
+              ? null
+              : due === mondayOf(current)
+                ? 'Préparer la semaine'
+                : 'Terminer la semaine dernière'
+          }
+          onWeek={() => setMode('week')}
+        />
+      )}
+    </>
+  );
+}
+
+/** The evening review of a day: yesterday's first while it is not done, then today's. */
+function DayReviews({
+  current,
+  weekButton,
+  onWeek,
+}: {
+  current: string;
+  weekButton: string | null;
+  onWeek: () => void;
+}) {
   const yesterday = addDays(current, -1);
   const yesterdayReview = useReview(yesterday);
   const older = useUndecided(yesterday);
@@ -43,6 +92,8 @@ export function ReviewScreen() {
         setJustValidated(null);
         setHeldYesterday(null);
       }}
+      weekButton={weekButton}
+      onWeek={onWeek}
     />
   );
 }
@@ -52,12 +103,17 @@ function DayReviewView({
   late,
   onValidated,
   onShowToday,
+  weekButton,
+  onWeek,
 }: {
   day: string;
   late: boolean;
   onValidated: () => void;
   /** After a late review: go on to the current day's review. */
   onShowToday: () => void;
+  /** When the week review is due, the label of the button that opens it. */
+  weekButton: string | null;
+  onWeek: () => void;
 }) {
   const review = useReview(day);
   // The day's tasks sent elsewhere in this review: still « not done » in its summary.
@@ -93,6 +149,13 @@ function DayReviewView({
           {`${next === today ? "Aujourd'hui" : 'Demain'} est prêt.`}
         </p>
         {todayLink ? <div className="app-review-validate">{todayLink}</div> : null}
+        {weekButton && !late ? (
+          <div className="app-review-validate">
+            <Button block onClick={onWeek}>
+              {weekButton}
+            </Button>
+          </div>
+        ) : null}
       </>
     );
   }

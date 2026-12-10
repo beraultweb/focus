@@ -9,6 +9,7 @@ import { validateReview } from '../data/reviews';
 import { createTask, toggleTask } from '../data/tasks';
 import { fakeDevice } from '../push/fakeDevice';
 import { PRIORITY_LIMIT_TEXT } from './priorityNotice';
+import { setWeekOf } from '../data/weeks';
 import { Shell } from './Shell';
 
 const D = '2026-12-07'; // a Monday
@@ -313,4 +314,20 @@ test('with something planned, the coach counts what is left before the target da
     v.replace('{title}', 'Mémoire').replace('{left}', '2 tâches').replace('{days}', '12 jours'),
   );
   expect(said).toContain(projectCoachSays('Mémoire'));
+});
+
+test("on Sunday, next week's tasks come first when planning Monday, and only once", async () => {
+  vi.setSystemTime(new Date(2026, 11, 13, 21, 0)); // Sunday 13 December
+  const p = await createProject({ name: 'Agence IA', targetDate: null });
+  const site = await createTask({ title: 'Site', date: null, projectId: p.id });
+  await createTask({ title: 'Logo', date: null, projectId: p.id });
+  await setWeekOf(site.id, '2026-12-14');
+  await openReview();
+  const week = await screen.findByRole('list', { name: 'Cette semaine' });
+  expect(within(week).getByText('Site')).toBeInTheDocument();
+  const project = screen.getByRole('list', { name: 'Agence IA' });
+  expect(within(project).queryByText('Site')).not.toBeInTheDocument();
+  expect(within(project).getByText('Logo')).toBeInTheDocument();
+  await user.click(within(week).getByRole('button', { name: 'Prévoir demain : Site' }));
+  await vi.waitFor(async () => expect((await task('Site')).date).toBe('2026-12-14'));
 });
