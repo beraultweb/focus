@@ -45,6 +45,18 @@ async function prioritiesOn(date: string, exceptId?: string): Promise<number> {
  * is not given, and the task keeps the day it would have had: callers compare task.isPriority
  * with what they asked to tell the user.
  */
+/**
+ * The first day a task was planned for: set by its first date, kept when it is pushed back,
+ * moved to an earlier date when brought forward, and cleared when it goes back to « Un jour ».
+ */
+export function plannedOnAfter(
+  before: { plannedOn: string | null },
+  date: string | null,
+): string | null {
+  if (date === null) return null;
+  return before.plannedOn && before.plannedOn < date ? before.plannedOn : date;
+}
+
 export async function createTask(input: {
   title: string;
   date: string | null;
@@ -85,6 +97,7 @@ export async function createTask(input: {
     projectPosition: input.projectId ? await nextProjectPosition(input.projectId) : null,
     weekOf: null,
     evening: input.evening ?? false,
+    plannedOn: date,
     createdAt: ts,
     updatedAt: null,
     clientUpdatedAt: ts,
@@ -137,7 +150,10 @@ export async function updateTask(id: string, patch: TaskPatch): Promise<void> {
   return update(id, (t) => {
     const next: Partial<Task> = { ...patch };
     if (patch.title !== undefined) next.title = patch.title.trim().slice(0, TITLE_MAX) || t.title;
-    if (target !== t.date) next.date = target;
+    if (target !== t.date) {
+      next.date = target;
+      next.plannedOn = plannedOnAfter(t, target);
+    }
     // Given a day, taken off its day, or made repeating: it leaves the week it was picked for.
     if (target !== t.date || patch.recurrence) next.weekOf = null;
     // « Ce soir » lasts until the task gets an hour or another day.
@@ -173,7 +189,7 @@ export async function setPriority(id: string, on: boolean): Promise<'ok' | 'limi
   if (t.isPriority) return 'ok';
   const date = t.date ?? localDate();
   if ((await prioritiesOn(date, id)) >= PRIORITY_MAX) return 'limit';
-  await update(id, () => ({ isPriority: true, date }));
+  await update(id, (cur) => ({ isPriority: true, date, plannedOn: plannedOnAfter(cur, date) }));
   return 'ok';
 }
 
@@ -193,6 +209,7 @@ export async function moveTask(
   const dropStar = await losesStar(before, date);
   return update(id, (t) => ({
     date,
+    plannedOn: plannedOnAfter(t, date),
     // Planned on a day or sent back to À trier: the task leaves the week it was picked for.
     weekOf: null,
     evening: false,

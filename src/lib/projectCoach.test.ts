@@ -39,6 +39,7 @@ const task = (over: Partial<Task>): Task => ({
   projectPosition: 1,
   weekOf: null,
   evening: false,
+  plannedOn: null,
   createdAt: '',
   updatedAt: null,
   clientUpdatedAt: '',

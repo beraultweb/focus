@@ -27,6 +27,8 @@ const dueTask: RTask = {
   status: 'open',
   recurrence: null,
   templateId: null,
+  plannedOn: null,
+  postponedCount: 0,
   createdAt: '2026-12-01T09:00:00Z',
   deletedAt: null,
 };
@@ -161,6 +163,22 @@ test('habits open their sheet, routines open Today', () => {
   } as const;
   expect(payloadOf({ ...base, kind: 'habit', targetId: 'h1' }).url).toBe('/?habit=h1');
   expect(payloadOf({ ...base, kind: 'routine', targetId: 'r1' }).url).toBe('/');
+});
+
+test('a coach notification opens what it talks about', () => {
+  const base = {
+    key: 'k',
+    step: 'stale',
+    nth: 0,
+    at: NOW,
+    title: 'Rapport',
+    situation: 'stale1',
+    deadline: null,
+    body: 'x',
+  } as const;
+  expect(payloadOf({ ...base, kind: 'coach', targetId: 't9', link: '/?task=t9' }).url).toBe(
+    '/?task=t9',
+  );
 });
 
 test('a block notification about the block before opens its check sheet', () => {

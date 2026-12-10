@@ -87,6 +87,7 @@ function remoteRow(over: Partial<TaskRow>): TaskRow {
     project_position: null,
     week_of: null,
     evening: false,
+    planned_on: null,
     estimate_min: null,
     status: 'open',
     done_at: null,
@@ -619,4 +620,64 @@ test('upgrading to version 8 turns « Ce soir » 19:00 tasks into evening tasks'
   expect(await db.tasks.get('t2')).toMatchObject({ evening: false, time: '19:00' });
   expect(await db.tasks.get('t3')).toMatchObject({ evening: false, time: '19:00' });
   expect(await db.tasks.get('t4')).toMatchObject({ evening: false, time: '09:00' });
+});
+
+test('planned_on round-trips', async () => {
+  const t = await createTask({ title: 'Rapport', date: '2026-12-20' });
+  expect(toRow(t, USER)).toMatchObject({ planned_on: '2026-12-20' });
+  expect(fromRow(toRow(t, USER))).toEqual({ ...t, userId: USER });
+  expect(
+    fromRow({ ...toRow(t, USER), planned_on: undefined as unknown as null }).plannedOn,
+  ).toBeNull();
+});
+
+test('upgrading to version 9 uses the same cutoff day as the server, whenever it runs', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 20, 9)); // a device upgrading ten days after the cutoff
+  db.close();
+  await Dexie.delete('focus');
+  const old = new Dexie('focus');
+  old.version(1).stores({
+    tasks: 'id, date, status, updatedAt, deletedAt',
+    outbox: '++seq, rowId',
+    meta: 'key',
+  });
+  old.version(8).stores({ projects: 'id, position', weekReviews: 'id, weekOf' });
+  await old.open();
+  const created = new Date(2026, 11, 7, 12).toISOString();
+  await old.table('tasks').bulkPut([
+    {
+      id: 'ahead',
+      title: 'Rapport',
+      status: 'open',
+      weekOf: null,
+      evening: false,
+      date: '2026-12-14',
+      createdAt: created,
+    },
+    {
+      id: 'late',
+      title: 'Devis',
+      status: 'open',
+      weekOf: null,
+      evening: false,
+      date: '2026-12-09',
+      createdAt: created,
+    },
+    {
+      id: 'someday',
+      title: 'Cave',
+      status: 'open',
+      weekOf: null,
+      evening: false,
+      date: null,
+      createdAt: created,
+    },
+  ]);
+  old.close();
+  await db.open();
+  vi.useRealTimers();
+  expect((await db.tasks.get('ahead'))!.plannedOn).toBe('2026-12-14');
+  expect((await db.tasks.get('late'))!.plannedOn).toBe('2026-12-07');
+  expect((await db.tasks.get('someday'))!.plannedOn).toBeNull();
 });

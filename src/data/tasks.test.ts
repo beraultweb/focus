@@ -119,3 +119,43 @@ describe('« Ce soir » is a mark, not 19:00', () => {
     expect(await db.tasks.get(a.id)).toMatchObject({ date: '2026-12-11', evening: true });
   });
 });
+
+describe('planned_on: the first day a task was planned for', () => {
+  const planned = async (id: string) => (await db.tasks.get(id))!.plannedOn;
+
+  test('a task gets its first date; a task without one has none', async () => {
+    const a = await createTask({ title: 'Rapport', date: '2026-12-20' });
+    expect(a.plannedOn).toBe('2026-12-20');
+    const b = await createTask({ title: 'Un jour', date: null });
+    expect(b.plannedOn).toBeNull();
+  });
+
+  test('pushed back it keeps its first date; brought forward it takes the older one', async () => {
+    const { moveTask } = await import('./tasks');
+    const t = await createTask({ title: 'Rapport', date: '2026-12-20' });
+    await moveTask(t.id, '2026-12-22', { postponed: true });
+    expect(await planned(t.id)).toBe('2026-12-20');
+    await moveTask(t.id, '2026-12-18');
+    expect(await planned(t.id)).toBe('2026-12-18');
+  });
+
+  test('sent back to « Un jour » it starts over', async () => {
+    const { moveTask } = await import('./tasks');
+    const t = await createTask({ title: 'Rapport', date: '2026-12-20' });
+    await moveTask(t.id, null);
+    expect(await planned(t.id)).toBeNull();
+    await moveTask(t.id, '2026-12-25');
+    expect(await planned(t.id)).toBe('2026-12-25');
+  });
+
+  test('a date given by editing or by a star counts too', async () => {
+    const { setPriority, updateTask } = await import('./tasks');
+    const { localDate } = await import('../lib/dates');
+    const a = await createTask({ title: 'Banque', date: null });
+    await updateTask(a.id, { date: '2026-12-21' });
+    expect(await planned(a.id)).toBe('2026-12-21');
+    const b = await createTask({ title: 'Dossier', date: null });
+    await setPriority(b.id, true);
+    expect(await planned(b.id)).toBe(localDate());
+  });
+});

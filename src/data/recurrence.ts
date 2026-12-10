@@ -33,6 +33,7 @@ export async function ensureOccurrences(date: string): Promise<number> {
       ...tpl,
       id,
       date,
+      plannedOn: date,
       isPriority: false,
       deadlineAt: null,
       status: 'open',

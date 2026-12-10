@@ -3,6 +3,8 @@
 // Rules: docs/superpowers/specs/2026-12-05-phase-3-rappels-design.md §5.3.
 import type { FocusSessionCore } from './focus.ts';
 import { coachText } from './coach.ts';
+import { coachReminders } from './coachReminders.ts';
+import { missedDays, missedHabits } from './nudges.ts';
 import { isoWeekday, occurrenceId, occursOn, type Recurrence } from './recurrence.ts';
 import { isQuiet, type ReminderSettings } from './settings.ts';
 import { addDays, formatHour, zonedDate, zonedInstant, zonedTime } from './time.ts';
@@ -35,6 +37,18 @@ export type CoachSituation =
   | 'momentStreak'
   | 'momentMorning'
   | 'momentBravo'
+  // Phase 6.2: a task dragging on, one with no day for weeks, a habit missed, the day's state
+  | 'stale1'
+  | 'stale2'
+  | 'pushed'
+  | 'sleepy'
+  | 'missed1'
+  | 'missed2'
+  | 'noPriority'
+  | 'nothingDone'
+  | 'comeback'
+  | 'milestone'
+  | 'suggest'
   // Focus session: on the timer, then the notifications
   | 'focusStart'
   | 'focusHalf'
@@ -69,6 +83,10 @@ export interface RTask {
   status: 'open' | 'done' | 'dropped';
   recurrence: Recurrence | null;
   templateId: string | null;
+  /** The first day it was planned for (see tasks.planned_on). */
+  plannedOn: string | null;
+  /** How many times it was pushed back. */
+  postponedCount: number;
   createdAt: string;
   deletedAt: string | null;
 }
@@ -80,6 +98,7 @@ export interface RHabit {
   reminderTime: string | null;
   routineId: string | null;
   archived: boolean;
+  createdAt: string;
   deletedAt: string | null;
 }
 
@@ -110,7 +129,7 @@ export interface ReminderData {
 
 export interface Reminder {
   key: string; // kind:targetId:day:step, unique per user in reminder_log
-  kind: 'task' | 'habit' | 'routine' | 'focus' | 'review';
+  kind: 'task' | 'habit' | 'routine' | 'focus' | 'review' | 'coach';
   targetId: string;
   step: string;
   nth: number; // rank in the target's series that day, to vary the coach's words
@@ -121,6 +140,8 @@ export interface Reminder {
   body: string; // the coach's words for this step
   /** The task the notification asks about: tapping it opens « Où en est cette tâche ? ». */
   checkId?: string;
+  /** Where tapping it leads, when not the target's own sheet (the coach's notifications). */
+  link?: string;
 }
 
 /** How late a reminder may still be sent (a missed cron minute loses nothing). */
@@ -346,7 +367,13 @@ function blockSteps(b: Block, blocks: Block[], tz: string): Planned[] {
 export function plannedReminders(day: string, data: ReminderData): Reminder[] {
   const s = data.settings;
   const out: Reminder[] = [];
-  const add = (kind: Reminder['kind'], targetId: string, title: string, series: Planned[]) => {
+  const add = (
+    kind: Reminder['kind'],
+    targetId: string,
+    title: string,
+    series: Planned[],
+    days?: string,
+  ) => {
     tidy(series, day, s).forEach((p, nth) =>
       out.push({
         key: `${kind}:${targetId}:${day}:${p.step}`,
@@ -363,6 +390,7 @@ export function plannedReminders(day: string, data: ReminderData): Reminder[] {
           title,
           prev: p.prev,
           end: p.end,
+          days,
         }),
         ...(p.checkId ? { checkId: p.checkId } : {}),
       }),
@@ -403,6 +431,22 @@ export function plannedReminders(day: string, data: ReminderData): Reminder[] {
   const planned = data.habits.filter(
     (h) => !h.deletedAt && !h.archived && (h.days.length === 0 || h.days.includes(weekday)),
   );
+  // A habit or routine missed day after day: its own reminder says so.
+  const missed = new Map(
+    missedHabits(data.habits, data.routines, data.logs, day, s.timezone, s.insistence).map((m) => [
+      `${m.kind}:${m.id}`,
+      m,
+    ]),
+  );
+  const situationOf = (kind: 'habit' | 'routine', id: string) => {
+    const m = missed.get(`${kind}:${id}`);
+    return m
+      ? {
+          situation: (m.level === 2 ? 'missed2' : 'missed1') as CoachSituation,
+          days: missedDays(m),
+        }
+      : { situation: kind as CoachSituation, days: undefined };
+  };
   const remindedRoutines = new Map<string, string>(); // routine id → time
   for (const r of data.routines) {
     if (r.deletedAt || !r.reminderTime) continue;
@@ -410,13 +454,15 @@ export function plannedReminders(day: string, data: ReminderData): Reminder[] {
     if (!pending) continue;
     remindedRoutines.set(r.id, r.reminderTime);
     const at = zonedInstant(day, r.reminderTime, s.timezone);
-    add('routine', r.id, r.name, [{ step: 'r', at, situation: 'routine', deadline: null }]);
+    const { situation, days } = situationOf('routine', r.id);
+    add('routine', r.id, r.name, [{ step: 'r', at, situation, deadline: null }], days);
   }
   for (const h of planned) {
     if (!h.reminderTime || done.has(h.id)) continue;
     if (h.routineId && remindedRoutines.get(h.routineId) === h.reminderTime) continue;
     const at = zonedInstant(day, h.reminderTime, s.timezone);
-    add('habit', h.id, h.name, [{ step: 'h', at, situation: 'habit', deadline: null }]);
+    const { situation, days } = situationOf('habit', h.id);
+    add('habit', h.id, h.name, [{ step: 'h', at, situation, deadline: null }], days);
   }
 
   return out.sort((a, b) => a.at.getTime() - b.at.getTime());
@@ -450,7 +496,11 @@ export function dueReminders(now: Date, data: ReminderData, sentKeys: Set<string
   return [addDays(today, -1), today]
     .flatMap((day) => {
       const review = reviewReminder(day, data);
-      return review ? [...plannedReminders(day, data), review] : plannedReminders(day, data);
+      return [
+        ...plannedReminders(day, data),
+        ...(review ? [review] : []),
+        ...coachReminders(day, data, sentKeys),
+      ];
     })
     .filter((r) => r.at.getTime() <= t && t < r.at.getTime() + CATCH_UP_MS && !sentKeys.has(r.key));
 }
