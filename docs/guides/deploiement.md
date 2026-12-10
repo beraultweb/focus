@@ -302,3 +302,25 @@ npx supabase db query --remote --read-only "select key, sent_at, push_result fro
 ```
 
 Si `push_result` vaut `ok` mais que rien ne s'affiche, la notification s'est perdue côté iPhone (mode Concentration, réglages de notification de Focus). Sinon, le code d'erreur dit ce qu'Apple a refusé.
+
+## 13. Timeline et coach
+
+À faire une fois, depuis le dossier du projet (`~/Documents/Claude/App`), **avant** de fusionner la version 0.6.0, avec tous tes appareils synchronisés (ouvre l'app une fois sur chacun).
+
+**1. Mettre la base à jour** (la marque « Ce soir » et la première date prévue de chaque tâche)
+
+```bash
+npx supabase db push --remote
+```
+
+**2. Redéployer la fonction des rappels**
+
+`send-reminders` annonce désormais chaque bloc de la timeline, et envoie les notifications du coach : au plus 1, 2 ou 3 par jour selon l'insistance (**Réglages** → **Rappels**), jamais dans tes heures de silence.
+
+```bash
+npx supabase functions deploy send-reminders --no-verify-jwt
+```
+
+Elle doit finir par `Deployed Functions …`. Aucun nouveau secret.
+
+**3. Vérifier** : sur **Aujourd'hui**, le bouton « Timeline » montre ta journée heure par heure. Sous le message du coach, la ligne « Maintenant » propose une tâche qui tient avant ton prochain bloc.
