@@ -631,28 +631,53 @@ test('planned_on round-trips', async () => {
   ).toBeNull();
 });
 
-test('upgrading to version 9 fills planned_on with the server rule', async () => {
+test('upgrading to version 9 uses the same cutoff day as the server, whenever it runs', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(2026, 11, 20, 9)); // a device upgrading ten days after the cutoff
   db.close();
   await Dexie.delete('focus');
-  const v8 = new Dexie('focus');
-  v8.version(1).stores({
+  const old = new Dexie('focus');
+  old.version(1).stores({
     tasks: 'id, date, status, updatedAt, deletedAt',
     outbox: '++seq, rowId',
     meta: 'key',
   });
-  v8.version(8).stores({ projects: 'id, position', weekReviews: 'id, weekOf' });
-  await v8.open();
-  const today = localDate();
-  const base = { title: 'Rapport', status: 'open', weekOf: null, evening: false };
-  const created = new Date(`${addDays(today, -20)}T12:00:00`).toISOString();
-  await v8.table('tasks').bulkPut([
-    { ...base, id: 't1', date: addDays(today, 3), createdAt: created },
-    { ...base, id: 't2', date: addDays(today, -10), createdAt: created },
-    { ...base, id: 't3', date: null, createdAt: created },
+  old.version(8).stores({ projects: 'id, position', weekReviews: 'id, weekOf' });
+  await old.open();
+  const created = new Date(2026, 11, 7, 12).toISOString();
+  await old.table('tasks').bulkPut([
+    {
+      id: 'ahead',
+      title: 'Rapport',
+      status: 'open',
+      weekOf: null,
+      evening: false,
+      date: '2026-12-14',
+      createdAt: created,
+    },
+    {
+      id: 'late',
+      title: 'Devis',
+      status: 'open',
+      weekOf: null,
+      evening: false,
+      date: '2026-12-09',
+      createdAt: created,
+    },
+    {
+      id: 'someday',
+      title: 'Cave',
+      status: 'open',
+      weekOf: null,
+      evening: false,
+      date: null,
+      createdAt: created,
+    },
   ]);
-  v8.close();
+  old.close();
   await db.open();
-  expect((await db.tasks.get('t1'))!.plannedOn).toBe(addDays(today, 3));
-  expect((await db.tasks.get('t2'))!.plannedOn).toBe(addDays(today, -20));
-  expect((await db.tasks.get('t3'))!.plannedOn).toBeNull();
+  vi.useRealTimers();
+  expect((await db.tasks.get('ahead'))!.plannedOn).toBe('2026-12-14');
+  expect((await db.tasks.get('late'))!.plannedOn).toBe('2026-12-07');
+  expect((await db.tasks.get('someday'))!.plannedOn).toBeNull();
 });

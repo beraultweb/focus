@@ -252,6 +252,7 @@ describe('the cash tone', () => {
   const NEW: Record<string, string[]> = {
     stale1: ['title', 'days'],
     stale2: ['title', 'days'],
+    pushed: ['title', 'days'],
     sleepy: ['title', 'days'],
     missed1: ['title', 'days'],
     missed2: ['title', 'days'],
@@ -473,4 +474,14 @@ describe('« Maintenant »', () => {
     expect(n!.text).toContain('22 h');
     expect(n!.text).toContain('2 h');
   });
+});
+
+test('on Today too, a task flagged for its postpones counts them', () => {
+  const m = coachOfMoment(zonedInstant('2026-12-15', '10:00', 'Europe/Paris'), DEFAULT_SETTINGS, {
+    priorities: [],
+    habits: [],
+    stale: { id: 't1', title: 'Devis', days: 1, level: 1, postponed: 4 },
+  });
+  expect(m).toMatchObject({ situation: 'pushed', target: { kind: 'task', id: 't1' } });
+  expect(m!.text).toContain('4 fois');
 });

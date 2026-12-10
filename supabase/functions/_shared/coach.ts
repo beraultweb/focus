@@ -3,7 +3,7 @@
 // last (a task dragging on, a habit missed) have two levels: the second insists harder. Notifications and the message of the moment on Today both come from here.
 import type { FocusSessionCore, FocusState } from './focus.ts';
 import type { CoachSituation } from './reminders.ts';
-import { daysWord, missedDays, type Level, type Missed } from './nudges.ts';
+import { daysWord, missedDays, staleWords, type Level, type Missed } from './nudges.ts';
 import { isoWeekday } from './recurrence.ts';
 import { isQuiet, type ReminderSettings } from './settings.ts';
 import { formatHour, formatMinutes, zonedDate, zonedInstant, zonedTime } from './time.ts';
@@ -143,6 +143,12 @@ export const CATALOG: Record<CoachSituation, readonly string[]> = {
     "{days} que « {title} » traîne. Ça suffit : c'est la première chose que tu fais aujourd'hui.",
     "« {title} », {days}. Tu la fais aujourd'hui ou tu la supprimes, mais tu arrêtes de la traîner.",
     "{days} de report pour « {title} ». Plus d'excuse : tu t'y mets maintenant.",
+  ],
+  // {title}, {days}: a task flagged for its postpones, « 3 fois ».
+  pushed: [
+    'Tu as repoussé « {title} » {days}. Cette fois, tu la fais.',
+    "« {title} », repoussée {days}. Arrête de la décaler : fais-la aujourd'hui.",
+    "{days} que tu décales « {title} ». Aujourd'hui, tu t'y mets.",
   ],
   // {title}, {days}: the task with no day, « 20 jours » since it was created.
   sleepy: [
@@ -347,7 +353,7 @@ export function coachOfMoment(
   input: {
     priorities: Array<{ title: string; deadlineAt: string | null; done: boolean }>;
     habits: Array<{ id?: string; name: string; streak: number; done: boolean }>;
-    stale?: { id: string; title: string; days: number; level: Level } | null;
+    stale?: { id: string; title: string; days: number; level: Level; postponed?: number } | null;
     missed?: Missed | null;
     sleepy?: { id: string; title: string; days: number } | null;
     today?: { total: number; done: number };
@@ -382,10 +388,11 @@ export function coachOfMoment(
   }
   const { stale, missed, sleepy, yesterday } = input;
   if (stale) {
+    const words = staleWords(stale.days, stale.level, stale.postponed ?? 0);
     return say(
-      stale.level === 2 ? 'stale2' : 'stale1',
+      words.situation,
       'insist',
-      { title: stale.title, days: daysWord(stale.days) },
+      { title: stale.title, days: words.days },
       { kind: 'task', id: stale.id },
     );
   }

@@ -528,3 +528,40 @@ describe('coach notifications', () => {
     expect(overTheDay(data([], { habits: [early] }))).toEqual([]);
   });
 });
+
+test('a coach slot already used is not passed to another task of the same kind', () => {
+  const MON = '2026-12-14';
+  const a = task({ id: 'a', title: 'Rapport', date: '2026-12-11', plannedOn: '2026-11-20' });
+  const b = task({ id: 'b', title: 'Devis', date: '2026-12-11', plannedOn: '2026-12-01' });
+  const lire = habit({ id: 'lire', reminderTime: null, createdAt: '2026-11-01T09:00:00Z' });
+  const coach = (rs: Reminder[]) => rs.filter((r) => r.kind === 'coach').map((r) => r.key);
+  const sent = new Set(
+    coach(
+      dueReminders(zonedInstant(MON, '08:00', TZ), data([a, b], { habits: [lire] }), new Set()),
+    ),
+  );
+  expect([...sent]).toEqual([`coach:a:${MON}:stale`]);
+  // A done five minutes later: B is now the worst stale task, but the morning slot is used.
+  const after = data([{ ...a, status: 'done' }, b], { habits: [lire] });
+  expect(coach(dueReminders(zonedInstant(MON, '08:05', TZ), after, sent))).toEqual([]);
+  expect(coach(dueReminders(zonedInstant(MON, '13:30', TZ), after, sent))).toEqual([
+    `coach:lire:${MON}:missed`,
+  ]);
+});
+
+test('a task flagged for its postpones says so, not « 1 jour »', () => {
+  const MON = '2026-12-14';
+  const pushed = task({
+    id: 'p',
+    title: 'Devis',
+    date: MON,
+    plannedOn: '2026-12-13',
+    postponedCount: 3,
+  });
+  const [r] = dueReminders(zonedInstant(MON, '08:00', TZ), data([pushed]), new Set()).filter(
+    (x) => x.kind === 'coach',
+  );
+  expect(r.situation).toBe('pushed');
+  expect(r.body).toContain('3 fois');
+  expect(r.body).not.toMatch(/jour/);
+});

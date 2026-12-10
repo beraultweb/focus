@@ -2,6 +2,7 @@
 // a routine missed day after day. Pure functions, shared by the app (the message on Today) and
 // the send-reminders function (the coach's notifications), so both always agree.
 import { isoWeekday } from './recurrence.ts';
+import type { CoachSituation } from './reminders.ts';
 import type { Insistence } from './settings.ts';
 import { addDays, daysBetween, zonedDate } from './time.ts';
 
@@ -64,6 +65,19 @@ export interface Missed {
   reminderTime: string | null;
   /** Planned every day: its run is counted in « jours », otherwise in « fois ». */
   everyDay: boolean;
+}
+
+/**
+ * How the coach talks about a stale task: by its days when it has dragged on a week or more,
+ * by its postpones when that is why it is flagged (« 1 jour que … traîne » would be wrong).
+ */
+export function staleWords(
+  days: number,
+  lvl: Level,
+  postponed: number,
+): { situation: CoachSituation; days: string } {
+  if (days < STALE_DAYS) return { situation: 'pushed', days: `${postponed} fois` };
+  return { situation: lvl === 2 ? 'stale2' : 'stale1', days: daysWord(days) };
 }
 
 /** « 1 jour », « 9 jours ». */

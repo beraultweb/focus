@@ -2,7 +2,15 @@
 // missed with no reminder hour of its own (at the afternoon time), and on Mondays a task with no
 // day for weeks (half an hour after the morning time). At most 1, 2 or 3 a day by insistence.
 import { coachText } from './coach.ts';
-import { coachCap, daysWord, missedDays, missedHabits, sleepyTask, staleTasks } from './nudges.ts';
+import {
+  coachCap,
+  daysWord,
+  missedDays,
+  missedHabits,
+  sleepyTask,
+  staleTasks,
+  staleWords,
+} from './nudges.ts';
 import { isoWeekday } from './recurrence.ts';
 import type { Reminder, ReminderData } from './reminders.ts';
 import { isQuiet } from './settings.ts';
@@ -11,9 +19,9 @@ import { zonedDate, zonedInstant, zonedTime } from './time.ts';
 const MIN = 60_000;
 
 /**
- * The day's coach notifications, in rank order, cut to the day's cap. Stateless: a candidate
- * already sent keeps its slot; a coach notification sent but no longer a candidate (the task got
- * done) still counts against the cap, so nothing new takes its place.
+ * The day's coach notifications, in rank order, cut to the day's cap. Stateless: every step
+ * already sent that day uses its slot, and its candidate is not sent again, even for another
+ * task (the stale task got done and the next one would take its place).
  */
 export function coachReminders(day: string, data: ReminderData, sentKeys: Set<string>): Reminder[] {
   const s = data.settings;
@@ -46,16 +54,18 @@ export function coachReminders(day: string, data: ReminderData, sentKeys: Set<st
   };
 
   const [stale] = staleTasks(data.tasks, day, morning, s.insistence);
-  if (stale)
+  if (stale) {
+    const words = staleWords(stale.days, stale.level, stale.task.postponedCount);
     add(
       stale.task.id,
       'stale',
       morning,
       stale.task.title,
-      stale.level === 2 ? 'stale2' : 'stale1',
-      daysWord(stale.days),
+      words.situation,
+      words.days,
       `/?task=${stale.task.id}`,
     );
+  }
   const missed = missedHabits(data.habits, data.routines, data.logs, day, tz, s.insistence).find(
     (m) => !m.reminderTime,
   );
@@ -81,14 +91,19 @@ export function coachReminders(day: string, data: ReminderData, sentKeys: Set<st
       `/?task=${sleepy.task.id}`,
     );
 
-  const mine = new Set(candidates.map((c) => c.key));
-  const gone = [...sentKeys].filter(
-    (k) => k.startsWith('coach:') && k.split(':')[2] === day && !mine.has(k),
-  ).length;
-  let budget = coachCap(s.insistence) - gone;
+  // A slot is a step of the day (stale, missed, sleepy), whatever it was about: once sent, it is
+  // used, even if its task got done and another one would now take its place.
+  const used = new Set(
+    [...sentKeys]
+      .map((k) => k.split(':'))
+      .filter(([kind, , d]) => kind === 'coach' && d === day)
+      .map(([, , , step]) => step),
+  );
+  let budget = coachCap(s.insistence) - used.size;
   const picked: Reminder[] = [];
   for (const c of candidates) {
     if (budget <= 0) break;
+    if (used.has(c.step)) continue;
     picked.push(c);
     budget--;
   }

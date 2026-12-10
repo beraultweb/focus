@@ -40,6 +40,7 @@ export type CoachSituation =
   // Phase 6.2: a task dragging on, one with no day for weeks, a habit missed, the day's state
   | 'stale1'
   | 'stale2'
+  | 'pushed'
   | 'sleepy'
   | 'missed1'
   | 'missed2'

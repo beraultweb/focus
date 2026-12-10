@@ -44,7 +44,13 @@ export function MomentCoach({
       done: h.done,
     })),
     stale: stale
-      ? { id: stale.task.id, title: stale.task.title, days: stale.days, level: stale.level }
+      ? {
+          id: stale.task.id,
+          title: stale.task.title,
+          days: stale.days,
+          level: stale.level,
+          postponed: stale.task.postponedCount,
+        }
       : null,
     missed: inputs?.missed[0] ?? null,
     sleepy: sleepy ? { id: sleepy.task.id, title: sleepy.task.title, days: sleepy.days } : null,

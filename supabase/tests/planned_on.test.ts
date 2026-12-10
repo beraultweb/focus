@@ -27,21 +27,16 @@ const insert = (db: PGlite, id: string, date: string | null, createdAt: string) 
     [id, date, createdAt],
   );
 
-test('planned_on: the date ahead, the older of date and creation day behind, null without date', async () => {
+test('planned_on: the date from the cutoff on, the older of date and creation day before, null without date', async () => {
   const db = await dbBeforePlannedOn();
-  const day = async (expr: string) =>
-    (await db.query<{ d: string }>(`select (${expr})::text as d`)).rows[0].d;
-  const inThree = await day('current_date + 3');
-  const tenAgo = await day('current_date - 10');
-  const twentyAgo = await day('current_date - 20');
-  await insert(db, T1, inThree, `${await day('current_date - 5')}T10:00:00Z`);
-  await insert(db, T2, tenAgo, `${twentyAgo}T10:00:00Z`);
-  await insert(db, T3, null, `${twentyAgo}T10:00:00Z`);
+  await insert(db, T1, '2026-12-14', '2026-12-07T10:00:00Z');
+  await insert(db, T2, '2026-12-09', '2026-11-20T10:00:00Z');
+  await insert(db, T3, null, '2026-11-20T10:00:00Z');
   await db.exec(readFileSync(`supabase/migrations/${PLANNED_ON}`, 'utf8'));
   const { rows } = await db.query<{ id: string; planned_on: string | null; cua: string }>(
     `select id, planned_on::text, client_updated_at::text as cua from public.tasks order by id`,
   );
-  expect(rows.map((r) => r.planned_on)).toEqual([inThree, twentyAgo, null]);
+  expect(rows.map((r) => r.planned_on)).toEqual(['2026-12-14', '2026-11-20', null]);
   // Not a user's edit: a change waiting on a device is not beaten by the migration.
   expect(new Set(rows.map((r) => new Date(r.cua).toISOString()))).toEqual(
     new Set(['2026-12-01T09:00:00.000Z']),

@@ -15,7 +15,10 @@ import type {
   Task,
 } from './types';
 
-export class FocusDB extends Dexie {
+export /** The day the planned_on column arrived: the same in the server migration. */
+const PLANNED_ON_CUTOFF = '2026-12-10';
+
+class FocusDB extends Dexie {
   tasks!: EntityTable<Task, 'id'>;
   routines!: EntityTable<Routine, 'id'>;
   habits!: EntityTable<Habit, 'id'>;
@@ -118,9 +121,10 @@ export class FocusDB extends Dexie {
         });
     });
     this.version(9).upgrade(async (tx) => {
-      // The first day a task was planned for (the server migration does the same): its date
-      // when it is ahead, else the older of its date and its creation day.
-      const today = localDate();
+      // The first day a task was planned for (the server migration does the same, with the same
+      // fixed cutoff, whatever day each runs): its date from the cutoff on, else the older of its
+      // date and its creation day.
+      const today = PLANNED_ON_CUTOFF;
       await tx
         .table<Record<string, unknown>, string>('tasks')
         .toCollection()
