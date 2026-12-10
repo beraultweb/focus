@@ -161,3 +161,29 @@ test('a drop outside the timeline changes nothing', async () => {
   fireEvent.pointerUp(window, at(400));
   expect(await timeOf(t.id)).toBe('09:00');
 });
+
+test('iPhone: the page is held still by a touchmove listener set before any touch', async () => {
+  const spy = vi.spyOn(window, 'addEventListener');
+  const { block } = await setup();
+  // iOS only honours preventDefault from a non-passive listener that was there when the finger landed.
+  const early = spy.mock.calls.find(
+    ([type, , opts]) =>
+      (type as string) === 'touchmove' && (opts as AddEventListenerOptions)?.passive === false,
+  );
+  expect(early).toBeDefined();
+  const listener = early![1] as (e: Event) => void;
+  const still = new Event('touchmove', { cancelable: true });
+  listener(still);
+  expect(still.defaultPrevented).toBe(false);
+  fireEvent.pointerDown(block, at(240));
+  fireEvent.pointerMove(window, at(270));
+  const lifted = new Event('touchmove', { cancelable: true });
+  listener(lifted);
+  expect(lifted.defaultPrevented).toBe(true);
+  fireEvent.pointerUp(window, at(270));
+});
+
+test('a 15-minute block has no resize handle: a press on it moves it', async () => {
+  await setup({ estimateMin: 15 });
+  expect(screen.queryByRole('separator', { name: 'Durée : Rapport' })).toBeNull();
+});

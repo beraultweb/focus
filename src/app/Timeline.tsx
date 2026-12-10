@@ -300,7 +300,8 @@ export function Timeline({
                   en retard
                 </button>
               ) : null}
-              {readOnly ? null : (
+              {/* On a 15-minute block the handle would cover it: a press there moves it. */}
+              {readOnly || b.endMin - b.startMin <= 15 ? null : (
                 <div
                   role="separator"
                   aria-label={`Durée : ${t.title}`}

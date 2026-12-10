@@ -110,3 +110,16 @@ test('the late button of a block opens the sheet', async () => {
     await screen.findByRole('dialog', { name: 'Où en est cette tâche ?' }),
   ).toBeInTheDocument();
 });
+
+test('a task not yet on the device is waited for, not called settled', async () => {
+  const t = await lateReport();
+  const row = (await db.tasks.get(t.id))!;
+  await db.tasks.delete(t.id);
+  const onClose = vi.fn();
+  render(<CheckSheet taskId={t.id} onClose={onClose} />);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(screen.queryByText("C'est déjà réglé.")).toBeNull();
+  await db.tasks.put(row); // the pull brings it
+  expect(await screen.findByText('Rapport · prévu 09:00–10:00')).toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+});

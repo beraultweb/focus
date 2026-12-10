@@ -82,3 +82,17 @@ test('tapping 09:00 tomorrow adds a task tomorrow at 09:00', async () => {
     expect(t).toMatchObject({ date: TOMORROW, time: '09:00' });
   });
 });
+
+test('looking at a past day makes no copies of recurring tasks there', async () => {
+  vi.setSystemTime(new Date(2026, 11, 1, 8, 0)); // the habit started last week
+  const tpl = await createTask({ title: 'Sport', date: null });
+  await updateTask(tpl.id, { recurrence: { freq: 'weekly', days: [3] } }); // Wednesdays
+  vi.setSystemTime(new Date(2026, 11, 10, 8, 0));
+  render(<Shell />);
+  await toTimeline();
+  await user.click(screen.getByRole('button', { name: 'Jour précédent' }));
+  await screen.findByRole('list', { name: 'Timeline' });
+  await new Promise((r) => setTimeout(r, 50));
+  const copies = (await db.tasks.toArray()).filter((t) => t.templateId === tpl.id);
+  expect(copies.map((t) => t.date)).not.toContain('2026-12-09');
+});

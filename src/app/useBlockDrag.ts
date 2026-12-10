@@ -70,6 +70,16 @@ export function useBlockDrag(opts: {
 
   useEffect(() => () => cleanup.current(), []);
 
+  // Once lifted, the finger drags the block, not the page. iOS only honours preventDefault from a
+  // non-passive touchmove listener already there when the finger lands, so it is set up front.
+  useEffect(() => {
+    const onTouchMove = (ev: TouchEvent) => {
+      if (drag.current?.lifted) ev.preventDefault();
+    };
+    window.addEventListener('touchmove', onTouchMove, { passive: false });
+    return () => window.removeEventListener('touchmove', onTouchMove);
+  }, []);
+
   const end = () => {
     const d = drag.current;
     if (d?.timer) clearTimeout(d.timer);
@@ -214,21 +224,15 @@ export function useBlockDrag(opts: {
     const onKey = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') end();
     };
-    // Once lifted, the finger drags the block, not the page.
-    const onTouchMove = (ev: TouchEvent) => {
-      if (d.lifted) ev.preventDefault();
-    };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
     window.addEventListener('keydown', onKey);
-    window.addEventListener('touchmove', onTouchMove, { passive: false });
     cleanup.current = () => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onCancel);
       window.removeEventListener('keydown', onKey);
-      window.removeEventListener('touchmove', onTouchMove);
     };
   };
 

@@ -60,8 +60,9 @@ export function TodayScreen({
   useEffect(() => {
     void ensureOccurrences(today);
   }, [today]);
+  // Days ahead get their recurring tasks, to plan them; past days are only looked at.
   useEffect(() => {
-    if (shown !== today) void ensureOccurrences(shown);
+    if (shown > today) void ensureOccurrences(shown);
   }, [shown, today]);
   const all = useDayTasks(today);
   const tasks = (all ?? []).filter((t) => t.status !== 'dropped');
