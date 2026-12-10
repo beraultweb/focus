@@ -27,7 +27,9 @@ export function groupByTimeOfDay(tasks: Task[]): Array<{ label: TimeOfDay; tasks
   };
   for (const t of tasks) {
     const key: TimeOfDay = !t.time
-      ? 'À tout moment'
+      ? t.evening
+        ? 'Soir'
+        : 'À tout moment'
       : t.time < '12:00'
         ? 'Matin'
         : t.time < '18:00'

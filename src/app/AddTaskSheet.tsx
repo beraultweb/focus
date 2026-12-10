@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createTask } from '../data/tasks';
 import { addDays, fromLocalInput, localDate } from '../lib/dates';
-import { formatDayTitle } from '../lib/format';
+import { formatDayTitle, formatHour } from '../lib/format';
 import { Chip, CoachMessage, QuickAdd } from '../ui/encre';
 import { PRIORITY_LIMIT_TEXT, notifyPriorityLimit, usePriorityNotice } from './priorityNotice';
 import { DeadlineField } from './DeadlineField';
@@ -21,14 +21,18 @@ function addedTo(date: string | null, today: string, inProject: boolean): string
 export function AddTaskSheet({
   initial,
   projectId = null,
+  at,
   onClose,
 }: {
   initial: When;
+  /** A slot tapped on the timeline: new tasks go on that day at that hour, until a chip is picked. */
+  at?: { date: string; time: string };
   /** The project whose page is open: a task added there goes in it. */
   projectId?: string | null;
   onClose: () => void;
 }) {
   const [when, setWhen] = useState<When>(initial);
+  const [slot, setSlot] = useState(at ?? null);
   const [deadline, setDeadline] = useState('');
   // Where the last task went, when it is not today: it does not show behind the sheet.
   const [added, setAdded] = useState<string | null>(null);
@@ -39,11 +43,14 @@ export function AddTaskSheet({
         autoFocus
         onAdd={async ({ title, priority }) => {
           const today = localDate();
-          const plan = planFor(when, today);
+          const plan = slot
+            ? { date: slot.date, time: slot.time, evening: false }
+            : planFor(when, today);
           const task = await createTask({
             title,
             date: plan.date,
             time: plan.time,
+            evening: plan.evening,
             isPriority: priority,
             deadlineAt: fromLocalInput(deadline),
             projectId,
@@ -58,8 +65,9 @@ export function AddTaskSheet({
           <Chip
             key={c.id}
             icon={c.icon}
-            selected={when === c.id}
+            selected={!slot && when === c.id}
             onClick={() => {
+              setSlot(null);
               setWhen(c.id);
               setAdded(null);
             }}
@@ -68,6 +76,9 @@ export function AddTaskSheet({
           </Chip>
         ))}
       </div>
+      {slot ? (
+        <p className="app-muted">{`${formatDayTitle(slot.date)}, à ${formatHour(slot.time)}`}</p>
+      ) : null}
       {added ? (
         <p className="app-muted" role="status">
           {added}

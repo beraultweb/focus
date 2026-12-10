@@ -21,6 +21,7 @@ const task = (over: Partial<Task>): Task => ({
   projectId: 'P',
   projectPosition: 0,
   weekOf: null,
+  evening: false,
   createdAt: '',
   updatedAt: null,
   clientUpdatedAt: '',

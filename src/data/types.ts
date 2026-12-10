@@ -53,6 +53,8 @@ export interface Task extends Synced {
   projectPosition: number | null;
   /** The Monday of the week the task was picked for, while it has no day. */
   weekOf: string | null;
+  /** « Ce soir »: planned for the evening of its day, with no hour yet. */
+  evening: boolean;
 }
 
 /** A reviewed week (Monday to Sunday). Mirrors public.week_reviews in camelCase. */

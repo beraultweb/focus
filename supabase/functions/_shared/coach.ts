@@ -78,6 +78,18 @@ export const CATALOG: Record<CoachSituation, readonly string[]> = {
     "Dernier moment pour la préparer ce soir. Allez, on s'y met.",
   ],
   simple: ["C'est l'heure.", "C'est le moment prévu. On y va ?", "Tu l'avais prévue maintenant."],
+  // {title}: the block starting now; {prev}: the block before, still open.
+  blockNext: [
+    "C'est l'heure de {title}. Et {prev}, c'est fini ?",
+    'On passe à {title}. Tu as terminé {prev} ?',
+    "Place à {title}. {prev}, c'est bouclé ?",
+  ],
+  // {end}: the hour the block was planned to end, « 10 h ».
+  blockEnd: [
+    "{title} devait finir à {end}. C'est fait ?",
+    "Fin prévue à {end} pour {title}. Tu l'as terminée ?",
+    "Il est {end} passé. {title}, c'est fini ?",
+  ],
   habit: [
     "C'est l'heure de ton habitude.",
     'Un petit geste maintenant, et ta série continue.',
@@ -220,14 +232,23 @@ export function coachText(
   situation: CoachSituation,
   seed: string,
   nth: number,
-  params: { deadline?: string; title?: string; left?: string; days?: string } = {},
+  params: {
+    deadline?: string;
+    title?: string;
+    left?: string;
+    days?: string;
+    prev?: string;
+    end?: string;
+  } = {},
 ): string {
   const variants = CATALOG[situation];
   const text = variants[(hash(seed) + nth) % variants.length]
     .replaceAll('{deadline}', params.deadline ?? '')
     .replaceAll('{title}', params.title ?? '')
     .replaceAll('{left}', params.left ?? '')
-    .replaceAll('{days}', params.days ?? '');
+    .replaceAll('{days}', params.days ?? '')
+    .replaceAll('{prev}', params.prev ?? '')
+    .replaceAll('{end}', params.end ?? '');
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 

@@ -25,6 +25,7 @@ function task(p: Partial<RTask> = {}): RTask {
     title: 'Dossier',
     date: D,
     time: null,
+    estimateMin: null,
     deadlineAt: null,
     needsPrep: false,
     isPriority: false,
@@ -157,16 +158,20 @@ describe('priorities and later deadlines', () => {
     const timed = task({ id: 't', time: '10:00', deadlineAt: old });
     const rs = plannedReminders(D, data([prio, timed]));
     expect(rs.filter((r) => r.targetId === 'p').map((r) => r.step)).toEqual(['s1', 's2', 's3']);
-    expect(rs.filter((r) => r.targetId === 't').map((r) => r.step)).toEqual(['t']);
+    expect(rs.filter((r) => r.targetId === 't').map((r) => r.step)).toEqual(['b@10:00', 'e@10:30']);
   });
 });
 
 describe('plain tasks, recurring tasks, habits and routines', () => {
-  test('a plain task with a time gets one reminder at that time', () => {
+  test('a plain task with a time gets a reminder at that time, then one at its end', () => {
     const rs = plannedReminders(D, data([task({ time: '10:00' }), task({ id: 'no-time' })]));
-    expect(rs).toHaveLength(1);
-    expect(times(rs)).toEqual(['10:00']);
-    expect(rs[0]).toMatchObject({ step: 't', situation: 'simple', kind: 'task', title: 'Dossier' });
+    expect(times(rs)).toEqual(['10:00', '10:30']);
+    expect(rs[0]).toMatchObject({
+      step: 'b@10:00',
+      situation: 'simple',
+      kind: 'task',
+      title: 'Dossier',
+    });
   });
 
   test('a done, dropped or deleted task gets nothing', () => {
@@ -192,13 +197,13 @@ describe('plain tasks, recurring tasks, habits and routines', () => {
 
   test("today's occurrence of a recurring task is reminded even if the app never created it", () => {
     const rs = plannedReminders(D, data([template]));
-    expect(rs).toHaveLength(1);
+    expect(rs).toHaveLength(2);
     expect(rs[0]).toMatchObject({
       targetId: occurrenceId('tpl', D),
-      step: 't',
+      step: 'b@19:00',
       title: 'Sport',
     });
-    expect(times(rs)).toEqual(['19:00']);
+    expect(times(rs)).toEqual(['19:00', '19:30']);
   });
 
   test("a done or deleted occurrence stops the template's reminder", () => {
@@ -215,7 +220,10 @@ describe('plain tasks, recurring tasks, habits and routines', () => {
     expect(
       plannedReminders(D, data([template, occ({ deletedAt: '2026-12-07T06:00:00Z' })])),
     ).toEqual([]);
-    expect(times(plannedReminders(D, data([template, occ({ time: '20:00' })])))).toEqual(['20:00']);
+    expect(times(plannedReminders(D, data([template, occ({ time: '20:00' })])))).toEqual([
+      '20:00',
+      '20:30',
+    ]);
   });
 
   test('a habit not yet checked is reminded at its time, not on unscheduled days', () => {
@@ -269,7 +277,7 @@ describe('due reminders and edge cases', () => {
   test('a reminder just before midnight is still due just after', () => {
     const late = task({ time: '23:55' });
     const d = data([late], { s: { quietStart: '23:59', quietEnd: '06:00' } });
-    expect(steps(dueReminders(at(addDays(D, 1), '00:02'), d, new Set()))).toEqual(['t']);
+    expect(steps(dueReminders(at(addDays(D, 1), '00:02'), d, new Set()))).toEqual(['b@23:55']);
   });
 
   test("reminders follow the settings timezone, not the machine's", () => {
@@ -296,6 +304,7 @@ describe('due reminders and edge cases', () => {
     const night = { quietStart: '01:00', quietEnd: '06:00' };
     expect(times(plannedReminders(D, data([task({ time: '23:00' })], { s: night })))).toEqual([
       '23:00',
+      '23:30',
     ]);
     expect(plannedReminders(D, data([task({ time: '23:00' })]))).toEqual([]);
   });
@@ -359,5 +368,83 @@ describe('the evening review', () => {
     const now = at(D, '21:03');
     expect(review(dueReminders(now, data([]), new Set()))).toHaveLength(1);
     expect(review(dueReminders(now, data([]), new Set([`review::${D}:evening`])))).toEqual([]);
+  });
+});
+
+describe('blocks of the timeline', () => {
+  const a = (p: Partial<RTask> = {}) =>
+    task({ id: 'a', title: 'Rapport', time: '09:00', estimateMin: 60, ...p });
+  const b = (p: Partial<RTask> = {}) => task({ id: 'b', title: 'Banque', time: '10:00', ...p });
+  const of = (rs: Reminder[], id: string) => rs.filter((r) => r.targetId === id);
+
+  test('the start of a block asks about the block before when it is still open', () => {
+    const rs = of(plannedReminders(D, data([a(), b()])), 'b');
+    expect(rs[0]).toMatchObject({
+      key: `task:b:${D}:b@10:00`,
+      situation: 'blockNext',
+      checkId: 'a',
+      title: 'Banque',
+    });
+    expect(rs[0].body).toContain('Banque');
+    expect(rs[0].body).toContain('Rapport');
+  });
+
+  test('no question when the block before is done', () => {
+    const rs = of(plannedReminders(D, data([a({ status: 'done' }), b()])), 'b');
+    expect(rs[0]).toMatchObject({ situation: 'simple' });
+    expect(rs[0].checkId).toBeUndefined();
+  });
+
+  test('no question when the block before ended more than an hour earlier', () => {
+    const early = a({ time: '08:00', estimateMin: 30 });
+    expect(of(plannedReminders(D, data([early, b()])), 'b')[0].situation).toBe('simple');
+  });
+
+  test('a priority placed at an hour keeps its series and gets the start of its block', () => {
+    const p = task({ id: 'p', isPriority: true, time: '10:00' });
+    expect(steps(of(plannedReminders(D, data([p])), 'p'))).toEqual([
+      's1',
+      'b@10:00',
+      'e@10:30',
+      's2',
+      's3',
+    ]);
+    const late = task({ id: 'p', isPriority: true, time: '13:40' });
+    expect(steps(of(plannedReminders(D, data([late])), 'p'))).toEqual([
+      's1',
+      'b@13:40',
+      'e@14:10',
+      's3',
+    ]);
+  });
+
+  test('two blocks at the same minute: only one asks about the block before', () => {
+    const c = task({ id: 'c', title: 'Mail', time: '10:00', createdAt: '2026-12-02T09:00:00Z' });
+    const rs = plannedReminders(D, data([a(), b(), c]));
+    const asks = rs.filter((r) => r.situation === 'blockNext');
+    expect(asks.map((r) => r.targetId)).toEqual(['b']);
+  });
+
+  test('the end of a block asks whether it is done, unless another block starts soon after', () => {
+    const alone = of(plannedReminders(D, data([a()])), 'a');
+    expect(alone.at(-1)).toMatchObject({
+      step: 'e@10:00',
+      situation: 'blockEnd',
+      checkId: 'a',
+    });
+    expect(alone.at(-1)!.body).toMatch(/Rapport.*10 h|10 h.*Rapport/);
+    const followed = of(plannedReminders(D, data([a(), b({ time: '10:10' })])), 'a');
+    expect(steps(followed)).toEqual(['b@09:00']);
+  });
+
+  test('a block moved after its notification is announced again at its new hour', () => {
+    const sent = new Set([`task:b:${D}:b@10:00`]);
+    const moved = data([b({ time: '15:00' })]);
+    expect(steps(dueReminders(at(D, '15:01'), moved, sent))).toEqual(['b@15:00']);
+    expect(dueReminders(at(D, '10:01'), data([b()]), sent)).toEqual([]);
+  });
+
+  test('an evening task with no hour gets no reminder', () => {
+    expect(plannedReminders(D, data([task({ time: null })]))).toEqual([]);
   });
 });

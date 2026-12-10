@@ -52,6 +52,7 @@ export async function createTask(input: {
   isPriority?: boolean;
   deadlineAt?: string | null;
   projectId?: string | null;
+  evening?: boolean;
 }): Promise<Task> {
   const ts = now();
   let date = input.date ?? (input.deadlineAt ? localDate(new Date(input.deadlineAt)) : null);
@@ -83,6 +84,7 @@ export async function createTask(input: {
     projectId: input.projectId ?? null,
     projectPosition: input.projectId ? await nextProjectPosition(input.projectId) : null,
     weekOf: null,
+    evening: input.evening ?? false,
     createdAt: ts,
     updatedAt: null,
     clientUpdatedAt: ts,
@@ -110,7 +112,15 @@ export function deleteTask(id: string): Promise<void> {
 export type TaskPatch = Partial<
   Pick<
     Task,
-    'title' | 'note' | 'date' | 'time' | 'deadlineAt' | 'needsPrep' | 'estimateMin' | 'recurrence'
+    | 'title'
+    | 'note'
+    | 'date'
+    | 'time'
+    | 'deadlineAt'
+    | 'needsPrep'
+    | 'estimateMin'
+    | 'recurrence'
+    | 'evening'
   >
 >;
 
@@ -130,6 +140,8 @@ export async function updateTask(id: string, patch: TaskPatch): Promise<void> {
     if (target !== t.date) next.date = target;
     // Given a day, taken off its day, or made repeating: it leaves the week it was picked for.
     if (target !== t.date || patch.recurrence) next.weekOf = null;
+    // « Ce soir » lasts until the task gets an hour or another day.
+    if (patch.time || (target !== t.date && patch.evening === undefined)) next.evening = false;
     // A template has no deadline of its own (the field is hidden for it).
     if (patch.recurrence) next.deadlineAt = null;
     if (patch.deadlineAt === null || patch.recurrence) next.needsPrep = false;
@@ -183,6 +195,7 @@ export async function moveTask(
     date,
     // Planned on a day or sent back to À trier: the task leaves the week it was picked for.
     weekOf: null,
+    evening: false,
     ...(dropStar ? { isPriority: false } : {}),
     ...(opts.postponed ? { postponedCount: (t.postponedCount ?? 0) + 1 } : {}),
   }));

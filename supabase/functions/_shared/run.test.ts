@@ -20,6 +20,7 @@ const dueTask: RTask = {
   title: 'Dossier',
   date: D,
   time: '10:00',
+  estimateMin: null,
   deadlineAt: null,
   needsPrep: false,
   isPriority: false,
@@ -99,7 +100,7 @@ test('a due reminder is claimed, then sent to every subscription', async () => {
   const { store, log } = fakeStore({ A: { tasks: [dueTask], subs: [sub('s1'), sub('s2')] } });
   const { sender, sent } = fakeSender();
   expect(await runReminders(NOW, store, sender)).toEqual({ sent: 2, gone: 0, errors: 0 });
-  expect([...log]).toEqual([`A|task:t1:${D}:t`]);
+  expect([...log]).toEqual([`A|task:t1:${D}:b@10:00`]);
   expect(sent.map((s) => s.sub)).toEqual(['s1', 's2']);
   expect(sent[0].payload).toMatchObject({ title: 'Dossier', tag: 't1', url: '/?task=t1' });
   expect(sent[0].payload.body.length).toBeGreaterThan(0);
@@ -134,7 +135,7 @@ test('what the push service answered is kept with the reminder', async () => {
         : { outcome: 'error', status: 'network' },
   );
   expect(await runReminders(NOW, store, sender)).toEqual({ sent: 1, gone: 0, errors: 2 });
-  expect(results.get(`A|task:t1:${D}:t`)).toBe('ok, error 403, error network');
+  expect(results.get(`A|task:t1:${D}:b@10:00`)).toBe('ok, error 403, error network');
 });
 
 test("one user's error does not stop the others", async () => {
@@ -160,6 +161,21 @@ test('habits open their sheet, routines open Today', () => {
   } as const;
   expect(payloadOf({ ...base, kind: 'habit', targetId: 'h1' }).url).toBe('/?habit=h1');
   expect(payloadOf({ ...base, kind: 'routine', targetId: 'r1' }).url).toBe('/');
+});
+
+test('a block notification about the block before opens its check sheet', () => {
+  const base = {
+    key: 'k',
+    step: 'b@10:00',
+    nth: 0,
+    at: NOW,
+    title: 'Banque',
+    situation: 'blockNext',
+    deadline: null,
+    body: 'x',
+  } as const;
+  expect(payloadOf({ ...base, kind: 'task', targetId: 'b', checkId: 'a' }).url).toBe('/?check=a');
+  expect(payloadOf({ ...base, kind: 'task', targetId: 'b' }).url).toBe('/?task=b');
 });
 
 test('the cron secret must match exactly', () => {

@@ -9,6 +9,7 @@ import { useOpenLinks } from '../push/openLinks';
 import type { Task } from '../data/types';
 import { IconButton, TabBar, type TabItem } from '../ui/encre';
 import { AddTaskSheet } from './AddTaskSheet';
+import { CheckSheet } from './CheckSheet';
 import { FocusScreen } from './FocusScreen';
 import { AddHabitSheet, HabitSheet } from './HabitSheet';
 import { HabitsScreen } from './HabitsScreen';
@@ -39,7 +40,8 @@ export function Shell() {
     setTabState(next);
     setProjectId(null);
   };
-  const [adding, setAdding] = useState(false);
+  // The add sheet; `at` when a slot of the timeline was tapped.
+  const [adding, setAdding] = useState<false | { at?: { date: string; time: string } }>(false);
   const [opened, setOpened] = useState<Task | null>(null);
   // The sheet opens at once with the tapped task, then follows it live (closes if deleted elsewhere).
   const live = useLiveQuery(() => (opened ? db.tasks.get(opened.id) : undefined), [opened?.id]);
@@ -49,6 +51,9 @@ export function Shell() {
   const [habitId, setHabitId] = useState<string | null>(null);
   const [routineId, setRoutineId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  // « Où en est cette tâche ? »: a late block, or a notification at the start of the next one.
+  const [checkId, setCheckId] = useState<string | null>(null);
+  const closeCheck = useCallback(() => setCheckId(null), []);
   // The task to select when Focus opens from Today; a new value starts a fresh Focus screen.
   const [focusFrom, setFocusFrom] = useState<{ taskId: string | null; n: number }>({
     taskId: null,
@@ -89,6 +94,10 @@ export function Shell() {
     (id) => setHabitId(id),
     () => openFocus(),
     () => setTab('review'),
+    (id) => {
+      void ensureOccurrences(localDate());
+      setCheckId(id);
+    },
   );
 
   return (
@@ -104,7 +113,7 @@ export function Shell() {
               onClick={() => setAddingHabit({ routineId: null })}
             />
           ) : canAdd ? (
-            <IconButton label="Ajouter une tâche" icon="plus" onClick={() => setAdding(true)} />
+            <IconButton label="Ajouter une tâche" icon="plus" onClick={() => setAdding({})} />
           ) : null}
         </div>
       </div>
@@ -114,6 +123,8 @@ export function Shell() {
           onOpenHabit={setHabitId}
           onFocus={openFocus}
           onReview={() => setTab('review')}
+          onAddAt={(date, time) => setAdding({ at: { date, time } })}
+          onCheck={(t) => setCheckId(t.id)}
         />
       ) : null}
       {tab === 'projects' && projectId ? (
@@ -138,6 +149,7 @@ export function Shell() {
         <AddTaskSheet
           initial={tab === 'projects' ? 'someday' : 'today'}
           projectId={tab === 'projects' ? projectId : null}
+          at={adding.at}
           onClose={() => setAdding(false)}
         />
       ) : null}
@@ -156,6 +168,7 @@ export function Shell() {
         <RoutineSheet key={routineId} id={routineId} onClose={() => setRoutineId(null)} />
       ) : null}
       {settings ? <SettingsSheet onClose={() => setSettings(false)} /> : null}
+      {checkId ? <CheckSheet key={checkId} taskId={checkId} onClose={closeCheck} /> : null}
       {openTask && !openTask.deletedAt ? (
         <TaskSheet key={openTask.id} task={openTask} onClose={() => setOpened(null)} />
       ) : null}

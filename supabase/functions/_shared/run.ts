@@ -46,8 +46,13 @@ export function payloadOf(r: Reminder): PushPayload {
   if (r.kind === 'review') {
     return { title: 'Bilan du soir', body: r.body, tag: 'review', url: '/?review=1' };
   }
-  const url =
-    r.kind === 'task' ? `/?task=${r.targetId}` : r.kind === 'habit' ? `/?habit=${r.targetId}` : '/';
+  const url = r.checkId
+    ? `/?check=${r.checkId}`
+    : r.kind === 'task'
+      ? `/?task=${r.targetId}`
+      : r.kind === 'habit'
+        ? `/?habit=${r.targetId}`
+        : '/';
   return { title: r.title, body: r.body, tag: r.targetId, url };
 }
 

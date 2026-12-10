@@ -19,6 +19,7 @@ import { pullChanges } from './pull';
 import { pushOutbox, rejectedCount } from './push';
 import { startSync } from './engine';
 import { pendingRows } from './useSyncStatus';
+import { addDays, localDate } from '../lib/dates';
 
 const USER = '00000000-0000-4000-8000-00000000000a';
 
@@ -85,6 +86,7 @@ function remoteRow(over: Partial<TaskRow>): TaskRow {
     project_id: null,
     project_position: null,
     week_of: null,
+    evening: false,
     estimate_min: null,
     status: 'open',
     done_at: null,
@@ -581,4 +583,40 @@ test('upgrading to version 7 gives old tasks no week', async () => {
   v6.close();
   await db.open();
   expect(await db.tasks.get('t1')).toMatchObject({ weekOf: null });
+});
+
+test('the evening mark round-trips', async () => {
+  const t = await createTask({ title: 'Linge', date: '2026-12-10', evening: true });
+  expect(toRow(t, USER)).toMatchObject({ evening: true });
+  expect(fromRow(toRow(t, USER))).toEqual({ ...t, userId: USER });
+  expect(fromRow({ ...toRow(t, USER), evening: undefined as unknown as boolean }).evening).toBe(
+    false,
+  );
+});
+
+test('upgrading to version 8 turns « Ce soir » 19:00 tasks into evening tasks', async () => {
+  db.close();
+  await Dexie.delete('focus');
+  const v7 = new Dexie('focus');
+  v7.version(1).stores({
+    tasks: 'id, date, status, updatedAt, deletedAt',
+    outbox: '++seq, rowId',
+    meta: 'key',
+  });
+  v7.version(7).stores({ projects: 'id, position', weekReviews: 'id, weekOf' });
+  await v7.open();
+  const today = localDate();
+  const base = { title: 'Linge', status: 'open', time: '19:00', weekOf: null };
+  await v7.table('tasks').bulkPut([
+    { ...base, id: 't1', date: today },
+    { ...base, id: 't2', date: addDays(today, -1) },
+    { ...base, id: 't3', date: today, status: 'done' },
+    { ...base, id: 't4', date: today, time: '09:00' },
+  ]);
+  v7.close();
+  await db.open();
+  expect(await db.tasks.get('t1')).toMatchObject({ evening: true, time: null });
+  expect(await db.tasks.get('t2')).toMatchObject({ evening: false, time: '19:00' });
+  expect(await db.tasks.get('t3')).toMatchObject({ evening: false, time: '19:00' });
+  expect(await db.tasks.get('t4')).toMatchObject({ evening: false, time: '09:00' });
 });

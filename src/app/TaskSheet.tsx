@@ -13,9 +13,9 @@ import { PRIORITY_LIMIT_TEXT, starTask, usePriorityNotice } from './priorityNoti
 import { RecurrenceField } from './RecurrenceField';
 import { DeadlineField } from './DeadlineField';
 import { Sheet } from './Sheet';
-import { TONIGHT, WHEN_CHIPS, planFor, whenOf } from './when';
+import { WHEN_CHIPS, planFor, whenOf } from './when';
 
-const DURATIONS = [15, 30, 60, 90];
+const DURATIONS = [15, 30, 45, 60, 90, 120];
 
 /** Everything about one task. Each change is saved at once: there is no Save button. */
 export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -39,7 +39,7 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
   })?.at;
   const today = localDate();
   const isTemplate = task.recurrence !== null && task.date === null;
-  const when = whenOf(task.date, task.time, today);
+  const when = whenOf(task.date, task.evening, today);
   const save = (patch: Parameters<typeof updateTask>[1]) => void updateTask(task.id, patch);
 
   return (
@@ -83,10 +83,7 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
                   icon={c.icon}
                   selected={when === c.id}
                   onClick={() => {
-                    const plan = planFor(c.id, today);
-                    // Leaving « Ce soir » also leaves its 19 h.
-                    const time = plan.time ?? (task.time === TONIGHT ? null : undefined);
-                    save(time === undefined ? { date: plan.date } : { date: plan.date, time });
+                    save(planFor(c.id, today));
                   }}
                 >
                   {c.label}
@@ -158,7 +155,11 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
       <fieldset className="app-field">
         <legend className="app-field-label">Durée</legend>
         <div className="app-chips">
-          {DURATIONS.map((min) => (
+          {/* A duration set by dragging the timeline shows as its own chip. */}
+          {(task.estimateMin && !DURATIONS.includes(task.estimateMin)
+            ? [...DURATIONS, task.estimateMin].sort((a, b) => a - b)
+            : DURATIONS
+          ).map((min) => (
             <Chip
               key={min}
               selected={task.estimateMin === min}
