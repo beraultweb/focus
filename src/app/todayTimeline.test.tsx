@@ -43,13 +43,14 @@ test('« Jour suivant » shows tomorrow alone, without the priorities', async ()
   await createTask({ title: 'Courses', date: TOMORROW, time: '10:00' });
   render(<Shell />);
   await toTimeline();
-  await screen.findByText('Dossier');
+  // Today, a priority with no hour shows twice: its card, and its chip in « À placer ».
+  await screen.findAllByText('Dossier');
   await user.click(screen.getByRole('button', { name: 'Jour suivant' }));
   expect(await screen.findByRole('button', { name: 'Courses, 10:00 à 10:30' })).toBeInTheDocument();
   expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Vendredi');
   expect(screen.queryByText('Dossier')).toBeNull();
   await user.click(screen.getByRole('button', { name: "Revenir à aujourd'hui" }));
-  expect(await screen.findByText('Dossier')).toBeInTheDocument();
+  expect((await screen.findAllByText('Dossier')).length).toBeGreaterThan(0);
 });
 
 test("tomorrow's occurrence of a weekly task can be placed, and only that copy moves", async () => {
