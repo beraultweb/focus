@@ -12,7 +12,7 @@ type Row = Record<string, unknown>;
 
 const DAY = 86_400_000;
 const TASK_COLUMNS =
-  'id, title, date, time, estimate_min, deadline_at, needs_prep, is_priority, status, recurrence, template_id, created_at, deleted_at';
+  'id, title, date, time, estimate_min, deadline_at, needs_prep, is_priority, status, recurrence, template_id, planned_on, postponed_count, created_at, deleted_at';
 
 function check<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
@@ -34,6 +34,8 @@ function toTask(r: Row): RTask {
     status: r.status as RTask['status'],
     recurrence: (r.recurrence as RTask['recurrence']) ?? null,
     templateId: (r.template_id as string | null) ?? null,
+    plannedOn: (r.planned_on as string | null) ?? null,
+    postponedCount: (r.postponed_count as number | null) ?? 0,
     createdAt: r.created_at as string,
     deletedAt: (r.deleted_at as string | null) ?? null,
   };
@@ -129,7 +131,7 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
             .is('deleted_at', null),
           db
             .from('habits')
-            .select('id, name, days, reminder_time, routine_id, archived, deleted_at')
+            .select('id, name, days, reminder_time, routine_id, archived, created_at, deleted_at')
             .eq('user_id', userId)
             .is('deleted_at', null),
           db
@@ -195,6 +197,7 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
             reminderTime: hhmm(r.reminder_time),
             routineId: (r.routine_id as string | null) ?? null,
             archived: Boolean(r.archived),
+            createdAt: r.created_at as string,
             deletedAt: null,
           })),
           routines: (check(routines) as Row[]).map((r): RRoutine => ({

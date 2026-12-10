@@ -48,6 +48,7 @@ export interface TaskRow extends Row {
   project_position: number | null;
   week_of: string | null;
   evening: boolean;
+  planned_on: string | null;
 }
 
 /** Postgres sends time as 'HH:MM:SS'; the app keeps 'HH:MM'. */
@@ -96,6 +97,7 @@ export function toRow(t: Task, userId: string): TaskRow {
     project_position: t.projectPosition,
     week_of: t.weekOf,
     evening: t.evening,
+    planned_on: t.plannedOn,
   };
 }
 
@@ -120,6 +122,7 @@ export function fromRow(r: TaskRow): Task {
     projectPosition: r.project_position ?? null,
     weekOf: r.week_of ?? null,
     evening: r.evening ?? false,
+    plannedOn: r.planned_on ?? null,
   };
 }
 

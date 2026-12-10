@@ -55,6 +55,8 @@ export interface Task extends Synced {
   weekOf: string | null;
   /** « Ce soir »: planned for the evening of its day, with no hour yet. */
   evening: boolean;
+  /** The first day it was planned for; null while it has no day. How long it has dragged on. */
+  plannedOn: string | null;
 }
 
 /** A reviewed week (Monday to Sunday). Mirrors public.week_reviews in camelCase. */

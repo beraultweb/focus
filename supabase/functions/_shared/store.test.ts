@@ -144,3 +144,29 @@ test('the push result is written on its reminder only', async () => {
   );
   expect(log.map((r) => r.push_result)).toEqual(['error 403', null, null]);
 });
+
+test('tasks come with their first planned day and postpones; habits with their creation', async () => {
+  const db = fakeDb({
+    tasks: [taskRow({ id: 't1', date: D, planned_on: '2026-12-01', postponed_count: 4 })],
+    habits: [
+      {
+        id: 'h1',
+        user_id: U,
+        name: 'Lire',
+        days: [],
+        reminder_time: null,
+        routine_id: null,
+        archived: false,
+        created_at: '2026-11-20T09:00:00Z',
+        deleted_at: null,
+      },
+    ],
+    push_subscriptions: [{ id: 's1', user_id: U, endpoint: 'e', p256dh: 'k', auth: 'a' }],
+  });
+  const { data } = await supabaseStore(db).loadUser(U, zonedInstant(D, '08:00', 'Europe/Paris'));
+  expect(data.tasks.find((t) => t.id === 't1')).toMatchObject({
+    plannedOn: '2026-12-01',
+    postponedCount: 4,
+  });
+  expect(data.habits[0].createdAt).toBe('2026-11-20T09:00:00Z');
+});

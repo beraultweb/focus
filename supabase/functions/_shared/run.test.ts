@@ -27,6 +27,8 @@ const dueTask: RTask = {
   status: 'open',
   recurrence: null,
   templateId: null,
+  plannedOn: null,
+  postponedCount: 0,
   createdAt: '2026-12-01T09:00:00Z',
   deletedAt: null,
 };

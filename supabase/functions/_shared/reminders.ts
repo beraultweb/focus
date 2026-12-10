@@ -69,6 +69,10 @@ export interface RTask {
   status: 'open' | 'done' | 'dropped';
   recurrence: Recurrence | null;
   templateId: string | null;
+  /** The first day it was planned for (see tasks.planned_on). */
+  plannedOn: string | null;
+  /** How many times it was pushed back. */
+  postponedCount: number;
   createdAt: string;
   deletedAt: string | null;
 }
@@ -80,6 +84,7 @@ export interface RHabit {
   reminderTime: string | null;
   routineId: string | null;
   archived: boolean;
+  createdAt: string;
   deletedAt: string | null;
 }
 

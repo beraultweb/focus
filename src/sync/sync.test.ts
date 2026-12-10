@@ -87,6 +87,7 @@ function remoteRow(over: Partial<TaskRow>): TaskRow {
     project_position: null,
     week_of: null,
     evening: false,
+    planned_on: null,
     estimate_min: null,
     status: 'open',
     done_at: null,
@@ -619,4 +620,39 @@ test('upgrading to version 8 turns « Ce soir » 19:00 tasks into evening tasks'
   expect(await db.tasks.get('t2')).toMatchObject({ evening: false, time: '19:00' });
   expect(await db.tasks.get('t3')).toMatchObject({ evening: false, time: '19:00' });
   expect(await db.tasks.get('t4')).toMatchObject({ evening: false, time: '09:00' });
+});
+
+test('planned_on round-trips', async () => {
+  const t = await createTask({ title: 'Rapport', date: '2026-12-20' });
+  expect(toRow(t, USER)).toMatchObject({ planned_on: '2026-12-20' });
+  expect(fromRow(toRow(t, USER))).toEqual({ ...t, userId: USER });
+  expect(
+    fromRow({ ...toRow(t, USER), planned_on: undefined as unknown as null }).plannedOn,
+  ).toBeNull();
+});
+
+test('upgrading to version 9 fills planned_on with the server rule', async () => {
+  db.close();
+  await Dexie.delete('focus');
+  const v8 = new Dexie('focus');
+  v8.version(1).stores({
+    tasks: 'id, date, status, updatedAt, deletedAt',
+    outbox: '++seq, rowId',
+    meta: 'key',
+  });
+  v8.version(8).stores({ projects: 'id, position', weekReviews: 'id, weekOf' });
+  await v8.open();
+  const today = localDate();
+  const base = { title: 'Rapport', status: 'open', weekOf: null, evening: false };
+  const created = new Date(`${addDays(today, -20)}T12:00:00`).toISOString();
+  await v8.table('tasks').bulkPut([
+    { ...base, id: 't1', date: addDays(today, 3), createdAt: created },
+    { ...base, id: 't2', date: addDays(today, -10), createdAt: created },
+    { ...base, id: 't3', date: null, createdAt: created },
+  ]);
+  v8.close();
+  await db.open();
+  expect((await db.tasks.get('t1'))!.plannedOn).toBe(addDays(today, 3));
+  expect((await db.tasks.get('t2'))!.plannedOn).toBe(addDays(today, -20));
+  expect((await db.tasks.get('t3'))!.plannedOn).toBeNull();
 });

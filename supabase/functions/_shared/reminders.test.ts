@@ -32,6 +32,8 @@ function task(p: Partial<RTask> = {}): RTask {
     status: 'open',
     recurrence: null,
     templateId: null,
+    plannedOn: null,
+    postponedCount: 0,
     createdAt: '2026-12-01T09:00:00Z',
     deletedAt: null,
     ...p,
@@ -46,6 +48,7 @@ function habit(p: Partial<RHabit> = {}): RHabit {
     reminderTime: '07:45',
     routineId: null,
     archived: false,
+    createdAt: '2026-11-01T09:00:00Z',
     deletedAt: null,
     ...p,
   };

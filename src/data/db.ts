@@ -117,6 +117,24 @@ export class FocusDB extends Dexie {
           if (tonight) row.time = null;
         });
     });
+    this.version(9).upgrade(async (tx) => {
+      // The first day a task was planned for (the server migration does the same): its date
+      // when it is ahead, else the older of its date and its creation day.
+      const today = localDate();
+      await tx
+        .table<Record<string, unknown>, string>('tasks')
+        .toCollection()
+        .modify((row) => {
+          const date = typeof row.date === 'string' ? row.date : null;
+          if (date === null) {
+            row.plannedOn = null;
+            return;
+          }
+          const created =
+            typeof row.createdAt === 'string' ? localDate(new Date(row.createdAt)) : date;
+          row.plannedOn = date >= today ? date : created < date ? created : date;
+        });
+    });
   }
 }
 
