@@ -63,9 +63,9 @@ Une tâche **traîne** quand elle est ouverte, pas supprimée, ni modèle ni occ
 
 **Depuis quand elle est planifiée** (choix d'Evan) : on compte à partir du premier jour où la tâche a reçu une date, pas de sa création. Une tâche restée 3 semaines dans « À trier » puis planifiée aujourd'hui ne traîne pas aujourd'hui. Il faut donc retenir ce jour : une nouvelle colonne `tasks.planned_on` (date, nulle si pas de date), et la même chose dans Dexie.
 
-- Elle prend le jour où la tâche reçoit une date pour la première fois (création avec une date, ou passage de « pas de date » à une date). Changer de date ensuite ne la touche pas (c'est `postponedCount` qui compte les reports).
+- Elle prend la **première date prévue** de la tâche : celle qu'elle reçoit à la création, ou en passant de « pas de date » à une date. Une tâche planifiée le 1er pour le 10 compte à partir du 10, pas du 1er, sinon elle « traînerait » le jour même où elle arrive. Changer de date ensuite ne la touche pas, sauf pour l'avancer (on garde la plus ancienne des deux). _(Précision ajoutée en écrivant le plan.)_
 - Elle redevient nulle si la tâche repart sans date (« Un jour ») : la remettre de côté exprès remet le compteur à zéro. _(Mon choix.)_
-- La migration remplit les tâches existantes qui ont une date avec leur jour de création (on ne sait pas mieux). _(Mon choix : une tâche ancienne qui traîne vraiment est signalée tout de suite.)_
+- La migration remplit les tâches existantes qui ont une date : leur date si elle est aujourd'hui ou plus tard, sinon la plus ancienne entre leur date et leur jour de création. _(Mon choix : une tâche ancienne qui traîne vraiment est signalée tout de suite, une tâche à venir ne l'est pas.)_
 
 Une tâche dont l'échéance (`deadlineAt`) est à **plus de 2 jours** ne traîne pas. Une échéance à 2 jours ou moins la fait passer en tête.
 
@@ -78,7 +78,7 @@ Niveau 1 de 7 à 13 jours (ou 3 à 4 reports), niveau 2 à partir de 14 jours (o
 
 ### 5.2 Les tâches « Un jour » qui dorment (notification + écran, une fois par semaine)
 
-Une tâche sans jour prévu (`date` nulle, pas récurrente, ouverte : « À trier » ou dans un projet) **dort** quand elle a été créée il y a 14 jours ou plus. Une fois par semaine, le **lundi à `morningTime`**, le coach signale la plus vieille : « Ça fait 3 semaines qu'elle dort dans À trier. Planifie-la ou supprime-la. » Le même message est sur l'écran ce lundi-là. _(Le lundi est mon choix : début de semaine, juste après le bilan du dimanche.)_
+Une tâche sans jour prévu (`date` nulle, pas récurrente, ouverte : « À trier » ou dans un projet) **dort** quand elle a été créée il y a 14 jours ou plus. Une fois par semaine, le **lundi, 30 min après `morningTime`** (pour ne pas tomber à la même minute que la tâche qui traîne), le coach signale la plus vieille : « Ça fait 3 semaines qu'elle dort dans À trier. Planifie-la ou supprime-la. » Le même message est sur l'écran ce lundi-là. _(Le lundi est mon choix : début de semaine, juste après le bilan du dimanche.)_
 
 ### 5.3 Habitude ou routine ratée (notification + écran)
 
