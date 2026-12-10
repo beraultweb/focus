@@ -49,5 +49,6 @@ export default defineConfig({
     globals: true,
     env: { TZ: 'Europe/Paris' },
     setupFiles: ['./src/test/setup.ts'],
+    globalSetup: ['./supabase/tests/pglite-template.ts'],
   },
 });

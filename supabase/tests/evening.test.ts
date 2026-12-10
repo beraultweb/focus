@@ -1,24 +1,12 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
-import { A, asUser, freshDb } from './helpers';
+import { readFileSync } from 'node:fs';
+import type { PGlite } from '@electric-sql/pglite';
+import { A, asUser, freshDb, migratedDb } from './helpers';
 
 const EVENING = '20261212120000_evening.sql';
 const T1 = '62000000-0000-4000-8000-000000000001';
 const T2 = '62000000-0000-4000-8000-000000000002';
 const T3 = '62000000-0000-4000-8000-000000000003';
-
-/** Every migration before « Ce soir », then rows, then the « Ce soir » migration. */
-async function dbBeforeEvening(): Promise<PGlite> {
-  const db = new PGlite();
-  await db.exec(readFileSync('supabase/tests/supabase-shim.sql', 'utf8'));
-  for (const f of readdirSync('supabase/migrations').sort()) {
-    if (f.endsWith('_cron.sql') || f >= EVENING) continue;
-    await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'));
-  }
-  await db.exec(`insert into auth.users (id) values ('${A}')`);
-  return db;
-}
 
 const insert = (db: PGlite, id: string, date: string, status = 'open') =>
   db.query(
@@ -29,7 +17,7 @@ const insert = (db: PGlite, id: string, date: string, status = 'open') =>
 
 describe('« Ce soir » migration', () => {
   test('open tasks from today on at 19:00 become evening tasks; past or done ones keep 19:00', async () => {
-    const db = await dbBeforeEvening();
+    const db = await migratedDb(EVENING);
     const today = (await db.query<{ d: string }>(`select current_date::text as d`)).rows[0].d;
     const yesterday = (await db.query<{ d: string }>(`select (current_date - 1)::text as d`))
       .rows[0].d;
