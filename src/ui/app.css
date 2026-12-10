@@ -693,3 +693,186 @@ select.app-input {
   font-weight: 600;
   color: var(--ink);
 }
+
+/* ---------- Timeline (phase 6.1) ---------- */
+.app-tl {
+  --tl-gutter: 52px;
+  display: grid;
+  gap: var(--space-3);
+}
+.app-tl-band {
+  display: grid;
+  gap: var(--space-2);
+}
+.app-tl-band-label {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+.app-tl-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-tl-chip {
+  padding: var(--space-1) var(--space-3);
+  border: 1px dashed var(--ink-muted);
+  border-radius: var(--radius-pill);
+  background: var(--surface-000);
+  color: var(--ink);
+  font: inherit;
+  touch-action: manipulation;
+}
+.app-tl-grid {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-tl-hour {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 64px;
+  border-top: 1px solid var(--surface-200);
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(transparent 31px, var(--surface-100) 31px 32px, transparent 32px);
+}
+.app-tl-item {
+  position: absolute;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+}
+.app-tl-block {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: 2px var(--space-2);
+  background: var(--accent-soft);
+  border-left: 3px solid var(--accent);
+  box-shadow: var(--shadow-card);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.app-tl-block.is-done .app-tl-title {
+  text-decoration: line-through;
+  color: var(--ink-muted);
+}
+.app-tl-block.is-done {
+  opacity: 0.7;
+}
+.app-tl-block.is-late {
+  border-left-color: var(--danger);
+}
+.app-tl-open {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  text-align: left;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.app-tl-title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+.app-tl-meta {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.app-tl-late {
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: var(--on-accent);
+  font: inherit;
+  font-size: 0.75rem;
+}
+.app-tl-routine {
+  height: 100%;
+  padding: 2px var(--space-2);
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--surface-100),
+    var(--surface-100) 6px,
+    var(--surface-200) 6px,
+    var(--surface-200) 12px
+  );
+  border-left: 3px solid var(--ink-muted);
+}
+.app-tl-routine-name {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+}
+.app-tl-habits {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.app-tl-habits > li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 28px;
+}
+.app-tl-habit {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+}
+.app-tl-focus {
+  position: absolute;
+  left: calc(var(--tl-gutter) - 8px);
+  width: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+.app-tl-focus > span {
+  position: absolute;
+  left: -48px;
+  top: 14px;
+  width: 44px;
+  font-size: 0.625rem;
+  line-height: 1.1;
+  color: var(--accent-text);
+}
+.app-tl-now {
+  position: absolute;
+  left: var(--tl-gutter);
+  right: 0;
+  height: 0;
+  border-top: 2px solid var(--danger);
+  z-index: 2;
+  pointer-events: none;
+}
+.app-tl-now > span {
+  position: absolute;
+  right: 0;
+  top: -1.1em;
+  font-size: 0.75rem;
+  color: var(--danger);
+}
+.app-tl-lifted {
+  z-index: 3;
+  transform: scale(1.02);
+  box-shadow: var(--shadow-float);
+  touch-action: none;
+}
