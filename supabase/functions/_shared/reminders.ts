@@ -35,6 +35,17 @@ export type CoachSituation =
   | 'momentStreak'
   | 'momentMorning'
   | 'momentBravo'
+  // Phase 6.2: a task dragging on, one with no day for weeks, a habit missed, the day's state
+  | 'stale1'
+  | 'stale2'
+  | 'sleepy'
+  | 'missed1'
+  | 'missed2'
+  | 'noPriority'
+  | 'nothingDone'
+  | 'comeback'
+  | 'milestone'
+  | 'suggest'
   // Focus session: on the timer, then the notifications
   | 'focusStart'
   | 'focusHalf'

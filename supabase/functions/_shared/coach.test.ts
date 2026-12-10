@@ -232,11 +232,73 @@ test('the project words use only their own placeholders, all filled', () => {
     expect(text).not.toContain('{');
   }
   expect(CATALOG.projectIdle[0]).toBe(
-    '{title} : rien de prévu cette semaine. On met quelque chose demain ?',
+    '{title} : rien de prévu cette semaine. Tu mets une tâche demain ?',
   );
 });
 
 test('the first words of a block say which block starts and ask about the one before', () => {
   expect(CATALOG.blockNext[0]).toBe("C'est l'heure de {title}. Et {prev}, c'est fini ?");
   expect(CATALOG.blockEnd[0]).toBe("{title} devait finir à {end}. C'est fait ?");
+});
+
+describe('the cash tone', () => {
+  const NEW: Record<string, string[]> = {
+    stale1: ['title', 'days'],
+    stale2: ['title', 'days'],
+    sleepy: ['title', 'days'],
+    missed1: ['title', 'days'],
+    missed2: ['title', 'days'],
+    noPriority: [],
+    nothingDone: [],
+    comeback: [],
+    milestone: ['title', 'days'],
+    suggest: ['title', 'dur', 'free', 'until'],
+  };
+
+  test('every situation has at least three ways to say it', () => {
+    for (const s of Object.keys(NEW)) expect(CATALOG).toHaveProperty(s);
+    for (const [s, variants] of Object.entries(CATALOG))
+      expect(variants.length, s).toBeGreaterThanOrEqual(3);
+  });
+
+  test('blunt, never rude: no swear word, no emoji', () => {
+    const rude = /\b(putain|merde|cons?|connard|cul|chier|bordel|fout\w*|salaud)\b/i;
+    for (const [s, variants] of Object.entries(CATALOG))
+      for (const v of variants) {
+        expect(v, s).not.toMatch(rude);
+        expect(v, s).not.toMatch(/\p{Extended_Pictographic}/u);
+      }
+  });
+
+  test('the new situations only use their own placeholders', () => {
+    for (const [s, allowed] of Object.entries(NEW))
+      for (const v of CATALOG[s as CoachSituation]) {
+        const used = [...v.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+        for (const p of used) expect(allowed, `${s}: ${v}`).toContain(p);
+        if (/^(stale|missed)/.test(s))
+          expect(used, v).toEqual(expect.arrayContaining(['title', 'days']));
+      }
+  });
+
+  test('the words Evan chose', () => {
+    expect(CATALOG.stale1[0]).toBe(
+      '{days} que « {title} » traîne. Arrête de tourner autour : tu la fais maintenant.',
+    );
+    expect(CATALOG.missed1[0]).toBe(
+      "« {title} » ratée {days} de suite. Tu lâches déjà ? Reprends aujourd'hui.",
+    );
+    expect(CATALOG.momentBravo[0]).toBe('Toutes tes priorités sont faites. Là, tu assures.');
+  });
+
+  test('the « Maintenant » line fills its four blanks', () => {
+    const text = coachText('suggest', 'x', 0, {
+      title: 'Banque',
+      dur: '15 min',
+      free: '40 min',
+      until: '14 h',
+    });
+    expect(text).toMatch(/^Maintenant : Banque \(15 min\)/);
+    expect(text).toContain('40 min');
+    expect(text).toContain('14 h');
+  });
 });
