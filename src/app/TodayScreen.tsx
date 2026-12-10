@@ -151,7 +151,14 @@ export function TodayScreen({
           {PRIORITY_LIMIT_TEXT}
         </CoachMessage>
       ) : (
-        <MomentCoach priorities={priorities} habits={habitGroups.flatMap((g) => g.habits)} />
+        <MomentCoach
+          today={today}
+          tasks={tasks}
+          priorities={priorities}
+          habits={habitGroups.flatMap((g) => g.habits)}
+          onOpen={onOpen}
+          onOpenHabit={onOpenHabit}
+        />
       )}
       <HabitsBlock groups={habitGroups} today={today} onOpen={onOpenHabit} />
       {all && tasks.length === 0 ? (

@@ -923,3 +923,31 @@ select.app-input {
   display: grid;
   gap: var(--space-2);
 }
+
+/* The coach: a message that opens what it talks about, and « Maintenant » under it. */
+.app-coach-link {
+  all: unset;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--ink-muted);
+  text-underline-offset: 3px;
+}
+.app-coach-link:focus-visible,
+.app-now:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.app-now {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+  background: var(--surface-100);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4);
+  font: inherit;
+  font-size: 15px;
+  line-height: 22px;
+  color: var(--ink);
+}
