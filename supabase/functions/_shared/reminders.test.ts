@@ -48,7 +48,7 @@ function habit(p: Partial<RHabit> = {}): RHabit {
     reminderTime: '07:45',
     routineId: null,
     archived: false,
-    createdAt: '2026-11-01T09:00:00Z',
+    createdAt: '2026-12-07T06:00:00Z', // new today: never missed
     deletedAt: null,
     ...p,
   };
@@ -449,5 +449,82 @@ describe('blocks of the timeline', () => {
 
   test('an evening task with no hour gets no reminder', () => {
     expect(plannedReminders(D, data([task({ time: null })]))).toEqual([]);
+  });
+});
+
+describe('coach notifications', () => {
+  const MON = '2026-12-14';
+  const stale = task({
+    id: 'stale',
+    title: 'Rapport',
+    date: '2026-12-11',
+    plannedOn: '2026-12-01',
+  });
+  const sleepy = task({
+    id: 'sleepy',
+    title: 'Ranger la cave',
+    date: null,
+    createdAt: '2026-11-20T09:00:00Z',
+  });
+  const lire = habit({ id: 'lire', reminderTime: null, createdAt: '2026-11-01T09:00:00Z' });
+  const coachKeys = (rs: Reminder[]) => rs.filter((r) => r.kind === 'coach').map((r) => r.key);
+
+  /** Every coach notification sent over the day, the cron asking at each of these times. */
+  function overTheDay(d: ReminderData, at = ['08:00', '08:30', '13:30', '17:30']): string[] {
+    const sent = new Set<string>();
+    for (const hhmm of at)
+      for (const r of dueReminders(zonedInstant(MON, hhmm, TZ), d, sent))
+        if (r.kind === 'coach') sent.add(r.key);
+    return [...sent];
+  }
+
+  test('« Normale » sends two: the stale task and the missed habit, not the sleeping task', () => {
+    const d = data([stale, sleepy], { habits: [lire] });
+    expect(overTheDay(d)).toEqual([`coach:stale:${MON}:stale`, `coach:lire:${MON}:missed`]);
+    expect(overTheDay({ ...d, settings: { ...d.settings, insistence: 'gentle' } })).toEqual([
+      `coach:stale:${MON}:stale`,
+    ]);
+    expect(overTheDay({ ...d, settings: { ...d.settings, insistence: 'kick' } })).toEqual([
+      `coach:stale:${MON}:stale`,
+      `coach:sleepy:${MON}:sleepy`,
+      `coach:lire:${MON}:missed`,
+    ]);
+  });
+
+  test('a time in the quiet hours is skipped and frees its slot', () => {
+    const d = data([stale, sleepy], { habits: [lire], s: { quietEnd: '08:30' } });
+    expect(overTheDay(d)).toEqual([`coach:sleepy:${MON}:sleepy`, `coach:lire:${MON}:missed`]);
+  });
+
+  test('a stale task done after its notification does not let another one in', () => {
+    const d = data([stale, sleepy], { habits: [lire] });
+    const sent = new Set([`coach:stale:${MON}:stale`]);
+    const after = data([{ ...stale, status: 'done' }, sleepy], { habits: [lire] });
+    const later = ['08:30', '13:30'].flatMap((hhmm) =>
+      coachKeys(dueReminders(zonedInstant(MON, hhmm, TZ), after, sent)),
+    );
+    expect(later).toEqual([`coach:lire:${MON}:missed`]);
+    expect(coachKeys(dueReminders(zonedInstant(MON, '08:00', TZ), d, new Set()))).toEqual([
+      `coach:stale:${MON}:stale`,
+    ]);
+  });
+
+  test('the words and the link', () => {
+    const [r] = dueReminders(zonedInstant(MON, '08:00', TZ), data([stale]), new Set()).filter(
+      (x) => x.kind === 'coach',
+    );
+    expect(r).toMatchObject({ title: 'Rapport', situation: 'stale1', link: '/?task=stale' });
+    expect(r.body).toContain('13 jours');
+    expect(r.body).toContain('Rapport');
+  });
+
+  test('a missed habit with its own hour: its reminder says so, outside the cap', () => {
+    const early = habit({ id: 'lire', reminderTime: '07:30', createdAt: '2026-11-01T09:00:00Z' });
+    const rs = plannedReminders(MON, data([], { habits: [early] }));
+    expect(rs).toEqual([
+      expect.objectContaining({ key: `habit:lire:${MON}:h`, situation: 'missed2' }),
+    ]);
+    expect(rs[0].body).toContain('Lire');
+    expect(overTheDay(data([], { habits: [early] }))).toEqual([]);
   });
 });

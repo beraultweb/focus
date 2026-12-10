@@ -165,6 +165,22 @@ test('habits open their sheet, routines open Today', () => {
   expect(payloadOf({ ...base, kind: 'routine', targetId: 'r1' }).url).toBe('/');
 });
 
+test('a coach notification opens what it talks about', () => {
+  const base = {
+    key: 'k',
+    step: 'stale',
+    nth: 0,
+    at: NOW,
+    title: 'Rapport',
+    situation: 'stale1',
+    deadline: null,
+    body: 'x',
+  } as const;
+  expect(payloadOf({ ...base, kind: 'coach', targetId: 't9', link: '/?task=t9' }).url).toBe(
+    '/?task=t9',
+  );
+});
+
 test('a block notification about the block before opens its check sheet', () => {
   const base = {
     key: 'k',

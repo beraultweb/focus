@@ -4,9 +4,9 @@ import type { FocusSessionCore } from './focus.ts';
 import type { FocusStatusStore } from './focusStatus.ts';
 import type { RHabit, RLog, RRoutine, RTask } from './reminders.ts';
 import type { PushSub, ReminderStore } from './run.ts';
-import { occurrenceId } from './recurrence.ts';
+import { isoWeekday, occurrenceId } from './recurrence.ts';
 import { DEFAULT_SETTINGS, settingsFromRow } from './settings.ts';
-import { addDays, zonedDate } from './time.ts';
+import { addDays, zonedDate, zonedInstant } from './time.ts';
 
 type Row = Record<string, unknown>;
 
@@ -105,58 +105,95 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
       const today = zonedDate(now, settings.timezone);
       const yesterday = addDays(today, -1);
 
-      const [around, deadlines, templates, habits, routines, logs, sent, subs, reviews] =
-        await Promise.all([
-          // Every row of these days, done or deleted too: a real occurrence hides its template.
-          db
-            .from('tasks')
-            .select(TASK_COLUMNS)
-            .eq('user_id', userId)
-            .gte('date', yesterday)
-            .lte('date', addDays(today, 1)),
-          db
-            .from('tasks')
-            .select(TASK_COLUMNS)
-            .eq('user_id', userId)
-            .eq('status', 'open')
-            .is('deleted_at', null)
-            .gte('deadline_at', new Date(now.getTime() - DAY).toISOString())
-            .lte('deadline_at', new Date(now.getTime() + 3 * DAY).toISOString()),
-          db
-            .from('tasks')
-            .select(TASK_COLUMNS)
-            .eq('user_id', userId)
-            .not('recurrence', 'is', null)
-            .is('date', null)
-            .is('deleted_at', null),
-          db
-            .from('habits')
-            .select('id, name, days, reminder_time, routine_id, archived, created_at, deleted_at')
-            .eq('user_id', userId)
-            .is('deleted_at', null),
-          db
-            .from('routines')
-            .select('id, name, reminder_time, deleted_at')
-            .eq('user_id', userId)
-            .is('deleted_at', null),
-          db
-            .from('habit_logs')
-            .select('habit_id, date, deleted_at')
-            .eq('user_id', userId)
-            .gte('date', yesterday),
-          db
-            .from('reminder_log')
-            .select('key')
-            .eq('user_id', userId)
-            .gte('sent_at', new Date(now.getTime() - 2 * DAY).toISOString()),
-          db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', userId),
-          db
-            .from('day_reviews')
-            .select('date')
-            .eq('user_id', userId)
-            .is('deleted_at', null)
-            .gte('date', yesterday),
-        ]);
+      const none = Promise.resolve({ data: [] as Row[], error: null });
+      const [
+        around,
+        deadlines,
+        templates,
+        habits,
+        routines,
+        logs,
+        sent,
+        subs,
+        reviews,
+        dragging,
+        sleeping,
+      ] = await Promise.all([
+        // Every row of these days, done or deleted too: a real occurrence hides its template.
+        db
+          .from('tasks')
+          .select(TASK_COLUMNS)
+          .eq('user_id', userId)
+          .gte('date', yesterday)
+          .lte('date', addDays(today, 1)),
+        db
+          .from('tasks')
+          .select(TASK_COLUMNS)
+          .eq('user_id', userId)
+          .eq('status', 'open')
+          .is('deleted_at', null)
+          .gte('deadline_at', new Date(now.getTime() - DAY).toISOString())
+          .lte('deadline_at', new Date(now.getTime() + 3 * DAY).toISOString()),
+        db
+          .from('tasks')
+          .select(TASK_COLUMNS)
+          .eq('user_id', userId)
+          .not('recurrence', 'is', null)
+          .is('date', null)
+          .is('deleted_at', null),
+        db
+          .from('habits')
+          .select('id, name, days, reminder_time, routine_id, archived, created_at, deleted_at')
+          .eq('user_id', userId)
+          .is('deleted_at', null),
+        db
+          .from('routines')
+          .select('id, name, reminder_time, deleted_at')
+          .eq('user_id', userId)
+          .is('deleted_at', null),
+        db
+          .from('habit_logs')
+          .select('habit_id, date, deleted_at')
+          .eq('user_id', userId)
+          .gte('date', addDays(today, -15)),
+        db
+          .from('reminder_log')
+          .select('key')
+          .eq('user_id', userId)
+          .gte('sent_at', new Date(now.getTime() - 2 * DAY).toISOString()),
+        db.from('push_subscriptions').select('id, endpoint, p256dh, auth').eq('user_id', userId),
+        db
+          .from('day_reviews')
+          .select('date')
+          .eq('user_id', userId)
+          .is('deleted_at', null)
+          .gte('date', yesterday),
+        // The coach: open one-off tasks left on earlier days (they may be dragging on)...
+        db
+          .from('tasks')
+          .select(TASK_COLUMNS)
+          .eq('user_id', userId)
+          .eq('status', 'open')
+          .is('deleted_at', null)
+          .is('template_id', null)
+          .lte('date', addDays(yesterday, -1)),
+        // ...and on Mondays, tasks with no day created two weeks ago or more.
+        isoWeekday(today) === 1
+          ? db
+              .from('tasks')
+              .select(TASK_COLUMNS)
+              .eq('user_id', userId)
+              .eq('status', 'open')
+              .is('deleted_at', null)
+              .is('date', null)
+              .is('recurrence', null)
+              .is('template_id', null)
+              .lte(
+                'created_at',
+                zonedInstant(addDays(today, -13), '00:00', settings.timezone).toISOString(),
+              )
+          : none,
+      ]);
 
       // An occurrence moved to another day or to the inbox keeps its id: load it wherever it is,
       // or the template would bring back a reminder for today.
@@ -173,6 +210,8 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
         ...check(deadlines),
         ...check(templates),
         ...occurrences,
+        ...check(dragging),
+        ...check(sleeping),
       ] as Row[]) {
         tasks.set(r.id as string, toTask(r));
       }

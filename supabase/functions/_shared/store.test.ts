@@ -170,3 +170,27 @@ test('tasks come with their first planned day and postpones; habits with their c
   });
   expect(data.habits[0].createdAt).toBe('2026-11-20T09:00:00Z');
 });
+
+test('the coach sees old open tasks, Monday sleeping tasks and two weeks of checks', async () => {
+  const MON = '2026-12-14';
+  const db = fakeDb({
+    tasks: [
+      taskRow({ id: 'old', date: '2026-12-01', planned_on: '2026-12-01' }),
+      taskRow({ id: 'oldDone', date: '2026-12-01', status: 'done' }),
+      taskRow({ id: 'sleepy', created_at: '2026-11-20T09:00:00Z' }),
+      taskRow({ id: 'fresh', created_at: '2026-12-10T09:00:00Z' }),
+    ],
+    habit_logs: [
+      { habit_id: 'h1', user_id: U, date: '2026-12-01', deleted_at: null },
+      { habit_id: 'h1', user_id: U, date: '2026-11-20', deleted_at: null },
+    ],
+    push_subscriptions: [{ id: 's1', user_id: U, endpoint: 'e', p256dh: 'k', auth: 'a' }],
+  });
+  const load = (day: string) =>
+    supabaseStore(db).loadUser(U, zonedInstant(day, '08:00', 'Europe/Paris'));
+  const monday = (await load(MON)).data;
+  expect(monday.tasks.map((t) => t.id).sort()).toEqual(['old', 'sleepy']);
+  expect(monday.logs.map((l) => l.date)).toEqual(['2026-12-01']);
+  const tuesday = (await load('2026-12-15')).data;
+  expect(tuesday.tasks.map((t) => t.id)).toEqual(['old']);
+});

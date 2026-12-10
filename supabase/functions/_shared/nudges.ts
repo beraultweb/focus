@@ -62,6 +62,18 @@ export interface Missed {
   missed: number;
   level: Level;
   reminderTime: string | null;
+  /** Planned every day: its run is counted in « jours », otherwise in « fois ». */
+  everyDay: boolean;
+}
+
+/** « 1 jour », « 9 jours ». */
+export function daysWord(n: number): string {
+  return n <= 1 ? '1 jour' : `${n} jours`;
+}
+
+/** How long a habit or routine was missed: « 2 jours », or « 2 fois » when not every day. */
+export function missedDays(m: Missed): string {
+  return m.everyDay ? daysWord(m.missed) : `${m.missed} fois`;
 }
 
 /** A task drags on after a week from its first planned day, or after three postpones. */
@@ -175,7 +187,16 @@ export function missedHabits(
     if (today_.length === 0 || today_.some((h) => done.has(`${h.id}:${today}`))) return null;
     const missed = missedRun(members, done, today, tz);
     if (missed < MISSED) return null;
-    return { id, kind, name, missed, level: level(missed >= MISSED2, insistence), reminderTime };
+    const everyDay = members.every((h) => h.days.length === 0 || h.days.length === 7);
+    return {
+      id,
+      kind,
+      name,
+      missed,
+      level: level(missed >= MISSED2, insistence),
+      reminderTime,
+      everyDay,
+    };
   };
   const out: Missed[] = [];
   const spoken = new Set<string>();
