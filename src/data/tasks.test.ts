@@ -90,3 +90,32 @@ test('the tasks done on a day, in their order', async () => {
   for (const t of [b, a, other]) await toggleTask(t.id);
   expect((await listDoneOn('2026-12-07')).map((t) => t.title)).toEqual(['A', 'B']);
 });
+
+describe('« Ce soir » is a mark, not 19:00', () => {
+  test('the « Ce soir » chip plans an evening task with no hour', async () => {
+    const { planFor } = await import('../app/when');
+    const plan = planFor('tonight', '2026-12-10');
+    const t = await createTask({ title: 'Linge', ...plan });
+    expect(t).toMatchObject({ date: '2026-12-10', time: null, evening: true });
+  });
+
+  test('giving an hour or another day takes the evening mark away', async () => {
+    const { moveTask, updateTask } = await import('./tasks');
+    const a = await createTask({ title: 'Linge', date: '2026-12-10', evening: true });
+    await updateTask(a.id, { time: '20:30' });
+    expect(await db.tasks.get(a.id)).toMatchObject({ time: '20:30', evening: false });
+    const b = await createTask({ title: 'Lire', date: '2026-12-10', evening: true });
+    await updateTask(b.id, { date: '2026-12-11' });
+    expect((await db.tasks.get(b.id))!.evening).toBe(false);
+    const c = await createTask({ title: 'Appeler', date: '2026-12-10', evening: true });
+    await moveTask(c.id, '2026-12-11');
+    expect((await db.tasks.get(c.id))!.evening).toBe(false);
+  });
+
+  test('a new day keeps the evening mark when the patch asks for it', async () => {
+    const { updateTask } = await import('./tasks');
+    const a = await createTask({ title: 'Linge', date: '2026-12-10' });
+    await updateTask(a.id, { date: '2026-12-11', evening: true });
+    expect(await db.tasks.get(a.id)).toMatchObject({ date: '2026-12-11', evening: true });
+  });
+});

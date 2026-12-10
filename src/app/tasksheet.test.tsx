@@ -18,7 +18,7 @@ async function openAdd() {
   return screen.findByRole('dialog', { name: 'Nouvelle tâche' });
 }
 
-test('"Ce soir" plans the task tonight at 19 h', async () => {
+test('"Ce soir" plans the task for tonight, with no hour', async () => {
   render(<Shell />);
   const sheet = await openAdd();
   await userEvent.click(within(sheet).getByRole('button', { name: 'Ce soir' }));
@@ -28,7 +28,7 @@ test('"Ce soir" plans the task tonight at 19 h', async () => {
   );
   await vi.waitFor(async () => expect(await byTitle('Lire')).toBeTruthy());
   const t = await byTitle('Lire');
-  expect(t).toMatchObject({ date: today(), time: '19:00' });
+  expect(t).toMatchObject({ date: today(), time: null, evening: true });
   const list = await screen.findByRole('list', { name: 'Soir' });
   expect(within(list).getByText('Lire')).toBeInTheDocument();
 });

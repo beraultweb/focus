@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { DEFAULT_SETTINGS } from '../../supabase/functions/_shared/settings.ts';
+import { localDate } from '../lib/dates';
 import type {
   DayReview,
   FocusSession,
@@ -98,6 +99,24 @@ export class FocusDB extends Dexie {
             if (row.weekOf === undefined) row.weekOf = null;
           });
       });
+    this.version(8).upgrade(async (tx) => {
+      // « Ce soir » was the hour 19:00: open tasks from today on at 19:00 become evening
+      // tasks with no hour (the server migration does the same).
+      const today = localDate();
+      await tx
+        .table<Record<string, unknown>, string>('tasks')
+        .toCollection()
+        .modify((row) => {
+          const tonight =
+            row.status === 'open' &&
+            !row.deletedAt &&
+            row.time === '19:00' &&
+            typeof row.date === 'string' &&
+            row.date >= today;
+          row.evening = tonight;
+          if (tonight) row.time = null;
+        });
+    });
   }
 }
 

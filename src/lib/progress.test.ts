@@ -21,6 +21,7 @@ const task = (over: Partial<Task>): Task => ({
   projectId: null,
   projectPosition: null,
   weekOf: null,
+  evening: false,
   createdAt: '',
   updatedAt: null,
   clientUpdatedAt: '',
@@ -49,4 +50,12 @@ test('groups by time of day, empty groups hidden', () => {
     ['Soir', ['soir']],
   ]);
   expect(groupByTimeOfDay([task({ time: '08:00' })]).map((g) => g.label)).toEqual(['Matin']);
+});
+
+test('an evening task without an hour sits in « Soir »', () => {
+  const groups = groupByTimeOfDay([task({ title: 'linge', evening: true }), task({ title: 'x' })]);
+  expect(groups.map((g) => [g.label, g.tasks.map((t) => t.title)])).toEqual([
+    ['À tout moment', ['x']],
+    ['Soir', ['linge']],
+  ]);
 });

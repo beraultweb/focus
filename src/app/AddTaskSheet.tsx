@@ -44,6 +44,7 @@ export function AddTaskSheet({
             title,
             date: plan.date,
             time: plan.time,
+            evening: plan.evening,
             isPriority: priority,
             deadlineAt: fromLocalInput(deadline),
             projectId,
