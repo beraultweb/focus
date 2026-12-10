@@ -3,8 +3,10 @@
 // last (a task dragging on, a habit missed) have two levels: the second insists harder. Notifications and the message of the moment on Today both come from here.
 import type { FocusSessionCore, FocusState } from './focus.ts';
 import type { CoachSituation } from './reminders.ts';
-import type { ReminderSettings } from './settings.ts';
-import { formatHour, zonedDate, zonedTime } from './time.ts';
+import { daysWord, missedDays, type Level, type Missed } from './nudges.ts';
+import { isoWeekday } from './recurrence.ts';
+import { isQuiet, type ReminderSettings } from './settings.ts';
+import { formatHour, formatMinutes, zonedDate, zonedInstant, zonedTime } from './time.ts';
 
 export const CATALOG: Record<CoachSituation, readonly string[]> = {
   step1: [
@@ -323,26 +325,51 @@ export interface Moment {
   situation: CoachSituation;
   text: string;
   tone: 'calm' | 'insist';
+  /** What tapping the message opens: the task or the habit it talks about. */
+  target?: { kind: 'task' | 'habit'; id: string };
 }
 
-/** The one message the coach shows on Today right now, or null (spec §5.5 order). */
+const MILESTONES = [7, 30, 100];
+/** Under this share of yesterday's tasks done, the morning starts with a comeback. */
+const COMEBACK_SHARE = 0.4;
+
+/** 'HH:MM' plus minutes, kept within the day. */
+function plusMinutes(hhmm: string, min: number): string {
+  const [h, m] = hhmm.split(':').map(Number);
+  const t = Math.min(h * 60 + m + min, 23 * 60 + 59);
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`;
+}
+
+/** The one message the coach shows on Today right now, or null (spec 6.2 §5.9 order). */
 export function coachOfMoment(
   now: Date,
   s: ReminderSettings,
   input: {
     priorities: Array<{ title: string; deadlineAt: string | null; done: boolean }>;
-    habits: Array<{ name: string; streak: number; done: boolean }>;
+    habits: Array<{ id?: string; name: string; streak: number; done: boolean }>;
+    stale?: { id: string; title: string; days: number; level: Level } | null;
+    missed?: Missed | null;
+    sleepy?: { id: string; title: string; days: number } | null;
+    today?: { total: number; done: number };
+    yesterday?: { total: number; done: number };
   },
 ): Moment | null {
   const tz = s.timezone;
   const seed = zonedDate(now, tz);
   const hhmm = zonedTime(now, tz);
-  const say = (situation: CoachSituation, tone: Moment['tone'], title = '', deadline = '') => ({
+  const say = (
+    situation: CoachSituation,
+    tone: Moment['tone'],
+    params: { title?: string; deadline?: string; days?: string } = {},
+    target?: Moment['target'],
+  ): Moment => ({
     situation,
     tone,
-    text: coachText(situation, seed, 0, { title, deadline }),
+    text: coachText(situation, seed, 0, params),
+    ...(target ? { target } : {}),
   });
   const open = input.priorities.filter((p) => !p.done);
+  const today = input.today ?? { total: 0, done: 0 };
 
   const urgent = open.find((p) => {
     if (!p.deadlineAt) return false;
@@ -351,16 +378,116 @@ export function coachOfMoment(
   });
   if (urgent) {
     const deadline = `avant ${formatHour(zonedTime(new Date(urgent.deadlineAt!), tz))}`;
-    return say('momentDeadline', 'insist', urgent.title, deadline);
+    return say('momentDeadline', 'insist', { title: urgent.title, deadline });
+  }
+  const { stale, missed, sleepy, yesterday } = input;
+  if (stale) {
+    return say(
+      stale.level === 2 ? 'stale2' : 'stale1',
+      'insist',
+      { title: stale.title, days: daysWord(stale.days) },
+      { kind: 'task', id: stale.id },
+    );
+  }
+  if (missed) {
+    return say(
+      missed.level === 2 ? 'missed2' : 'missed1',
+      'insist',
+      { title: missed.name, days: missedDays(missed) },
+      missed.kind === 'habit' ? { kind: 'habit', id: missed.id } : undefined,
+    );
+  }
+  if (!input.priorities.length && today.total > 0 && hhmm >= plusMinutes(s.morningTime, 120)) {
+    return say('noPriority', 'insist');
   }
   if (open.length && hhmm >= s.afternoonTime) {
-    return say('momentPriorityLate', 'insist', open[0].title);
+    return say('momentPriorityLate', 'insist', { title: open[0].title });
   }
+  if (today.total > 0 && today.done === 0 && hhmm >= '12:00') return say('nothingDone', 'insist');
   const streak = input.habits.find((h) => h.streak >= 3 && !h.done);
-  if (streak && hhmm >= s.lateAfternoonTime) return say('momentStreak', 'insist', streak.name);
+  if (streak && hhmm >= s.lateAfternoonTime) {
+    return say('momentStreak', 'insist', { title: streak.name });
+  }
+  const milestone = input.habits.find((h) => h.done && MILESTONES.includes(h.streak));
+  if (milestone) {
+    return say('milestone', 'calm', { title: milestone.name, days: daysWord(milestone.streak) });
+  }
+  if (sleepy && isoWeekday(seed) === 1) {
+    return say(
+      'sleepy',
+      'insist',
+      { title: sleepy.title, days: daysWord(sleepy.days) },
+      { kind: 'task', id: sleepy.id },
+    );
+  }
+  if (
+    yesterday &&
+    yesterday.total > 0 &&
+    yesterday.done / yesterday.total < COMEBACK_SHARE &&
+    hhmm < s.afternoonTime
+  ) {
+    return say('comeback', 'insist');
+  }
   if (open.length && hhmm < s.afternoonTime) return say('momentMorning', 'calm');
   if (input.priorities.length && !open.length) return say('momentBravo', 'calm');
   return null;
+}
+
+/** Under this much free time, the coach suggests nothing. */
+const MIN_FREE = 15;
+/** A task with no length is counted this long. */
+const DEFAULT_TASK_MIN = 30;
+
+/**
+ * « Maintenant » : one task that fits in the free time before the next block of today's timeline
+ * (or the quiet hours). A stale task first, then a priority, then the longest that fits.
+ */
+export function nowSuggestion(
+  now: Date,
+  s: ReminderSettings,
+  input: {
+    blocks: Array<{ time: string; estimateMin: number | null }>;
+    candidates: Array<{
+      id: string;
+      title: string;
+      estimateMin: number | null;
+      isPriority: boolean;
+      stale: boolean;
+    }>;
+  },
+): { taskId: string; text: string } | null {
+  const tz = s.timezone;
+  const day = zonedDate(now, tz);
+  if (isQuiet(zonedTime(now, tz), s)) return null;
+  const t = now.getTime();
+  let until = zonedInstant(day, s.quietStart, tz).getTime();
+  for (const b of input.blocks) {
+    const start = zonedInstant(day, b.time, tz).getTime();
+    const end = start + (b.estimateMin ?? DEFAULT_TASK_MIN) * 60_000;
+    if (start <= t && t < end) return null;
+    if (start > t && start < until) until = start;
+  }
+  const free = Math.floor((until - t) / 60_000);
+  if (free < MIN_FREE) return null;
+  const length = (c: { estimateMin: number | null }) => c.estimateMin ?? DEFAULT_TASK_MIN;
+  const fits = input.candidates.filter((c) => length(c) <= free);
+  const pick =
+    fits.find((c) => c.stale) ??
+    fits.find((c) => c.isPriority) ??
+    fits.reduce<(typeof fits)[number] | undefined>(
+      (best, c) => (!best || length(c) > length(best) ? c : best),
+      undefined,
+    );
+  if (!pick) return null;
+  return {
+    taskId: pick.id,
+    text: coachText('suggest', `${day}:${pick.id}`, 0, {
+      title: pick.title,
+      dur: formatMinutes(length(pick)),
+      free: formatMinutes(free),
+      until: formatHour(zonedTime(new Date(until), tz)),
+    }),
+  };
 }
 
 /** The coach's words on the focus timer: one text per phase, the same for the whole phase. */

@@ -1,4 +1,11 @@
-import { CATALOG, coachOfMoment, coachText, focusCoach, reviewCoach } from './coach.ts';
+import {
+  CATALOG,
+  coachOfMoment,
+  coachText,
+  focusCoach,
+  nowSuggestion,
+  reviewCoach,
+} from './coach.ts';
 import { focusState, type FocusSessionCore } from './focus.ts';
 import { plannedReminders, type CoachSituation } from './reminders.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
@@ -300,5 +307,170 @@ describe('the cash tone', () => {
     expect(text).toMatch(/^Maintenant : Banque \(15 min\)/);
     expect(text).toContain('40 min');
     expect(text).toContain('14 h');
+  });
+});
+
+describe('the new moments, in their order', () => {
+  const s = DEFAULT_SETTINGS; // morning 08:00, afternoon 13:30, late afternoon 17:30
+  const MON = (hhmm: string) => zonedInstant('2026-12-14', hhmm, 'Europe/Paris');
+  const TUE = (hhmm: string) => zonedInstant('2026-12-15', hhmm, 'Europe/Paris');
+  const open = { title: 'Dossier', deadlineAt: null, done: false };
+  const stale = { id: 't9', title: 'Rapport', days: 9, level: 1 as const };
+  const missed = {
+    id: 'h1',
+    kind: 'habit' as const,
+    name: 'Lire',
+    missed: 2,
+    level: 1 as const,
+    reminderTime: null,
+    everyDay: true,
+  };
+  const sleepy = { id: 't5', title: 'Ranger la cave', days: 21 };
+  const sit = (now: Date, input: Parameters<typeof coachOfMoment>[2]) =>
+    coachOfMoment(now, s, input)?.situation;
+
+  test('a close deadline beats a stale task, which beats a missed habit', () => {
+    const urgent = { ...open, deadlineAt: TUE('12:00').toISOString() };
+    expect(sit(TUE('10:00'), { priorities: [urgent], habits: [], stale, missed })).toBe(
+      'momentDeadline',
+    );
+    const m = coachOfMoment(TUE('10:00'), s, { priorities: [open], habits: [], stale, missed });
+    expect(m).toMatchObject({
+      situation: 'stale1',
+      tone: 'insist',
+      target: { kind: 'task', id: 't9' },
+    });
+    expect(m!.text).toContain('9 jours');
+    const h = coachOfMoment(TUE('10:00'), s, { priorities: [open], habits: [], missed });
+    expect(h).toMatchObject({ situation: 'missed1', target: { kind: 'habit', id: 'h1' } });
+    expect(h!.text).toContain('2 jours');
+    const routine = { ...missed, kind: 'routine' as const, everyDay: false };
+    const r = coachOfMoment(TUE('10:00'), s, { priorities: [open], habits: [], missed: routine });
+    expect(r!.target).toBeUndefined();
+    expect(r!.text).toContain('2 fois');
+  });
+
+  test('a missed habit beats no priority; no priority waits for two hours after the morning', () => {
+    const today = { total: 3, done: 0 };
+    expect(sit(TUE('10:00'), { priorities: [], habits: [], missed, today })).toBe('missed1');
+    expect(sit(TUE('10:00'), { priorities: [], habits: [], today })).toBe('noPriority');
+    expect(sit(TUE('09:59'), { priorities: [], habits: [], today })).not.toBe('noPriority');
+    expect(sit(TUE('14:00'), { priorities: [], habits: [], today })).toBe('noPriority');
+    expect(sit(TUE('10:00'), { priorities: [], habits: [], today: { total: 0, done: 0 } })).toBe(
+      undefined,
+    );
+  });
+
+  test('a priority late in the afternoon beats nothing done; nothing done at noon beats the morning', () => {
+    const today = { total: 3, done: 0 };
+    expect(sit(TUE('14:00'), { priorities: [open], habits: [], today })).toBe('momentPriorityLate');
+    expect(sit(TUE('12:30'), { priorities: [open], habits: [], today })).toBe('nothingDone');
+    expect(sit(TUE('11:59'), { priorities: [open], habits: [], today })).toBe('momentMorning');
+  });
+
+  test('a streak at stake beats a milestone, which beats the sleeping task', () => {
+    const done = { ...open, done: true };
+    const seven = { id: 'h2', name: 'Courir', streak: 7, done: true };
+    const atStake = { id: 'h3', name: 'Lire', streak: 4, done: false };
+    expect(sit(MON('18:00'), { priorities: [done], habits: [atStake, seven], sleepy })).toBe(
+      'momentStreak',
+    );
+    const m = coachOfMoment(MON('18:00'), s, { priorities: [done], habits: [seven], sleepy });
+    expect(m).toMatchObject({ situation: 'milestone', tone: 'calm' });
+    expect(m!.text).toContain('7 jours');
+    expect(
+      sit(MON('18:00'), { priorities: [done], habits: [{ ...seven, streak: 8 }], sleepy }),
+    ).toBe('sleepy');
+  });
+
+  test('the sleeping task only on Mondays, before the comeback, which beats the morning', () => {
+    const yesterday = { total: 4, done: 1 };
+    const m = coachOfMoment(MON('09:00'), s, { priorities: [open], habits: [], sleepy, yesterday });
+    expect(m).toMatchObject({ situation: 'sleepy', target: { kind: 'task', id: 't5' } });
+    expect(sit(TUE('09:00'), { priorities: [open], habits: [], sleepy, yesterday })).toBe(
+      'comeback',
+    );
+    expect(
+      sit(TUE('09:00'), { priorities: [open], habits: [], yesterday: { total: 5, done: 2 } }),
+    ).toBe('momentMorning');
+    expect(sit(TUE('14:00'), { priorities: [], habits: [], yesterday })).toBe(undefined);
+  });
+});
+
+describe('« Maintenant »', () => {
+  const s = DEFAULT_SETTINGS;
+  const T = (hhmm: string) => zonedInstant('2026-12-15', hhmm, 'Europe/Paris');
+  const c = (
+    id: string,
+    estimateMin: number | null,
+    p: { isPriority?: boolean; stale?: boolean } = {},
+  ) => ({
+    id,
+    title: id,
+    estimateMin,
+    isPriority: p.isPriority ?? false,
+    stale: p.stale ?? false,
+  });
+
+  test('what fits before the next block', () => {
+    const n = nowSuggestion(T('13:20'), s, {
+      blocks: [{ time: '14:00', estimateMin: 60 }],
+      candidates: [c('Rapport', 120), c('Banque', 15)],
+    });
+    expect(n?.taskId).toBe('Banque');
+    expect(n!.text).toMatch(/^Maintenant : Banque \(15 min\)/);
+    expect(n!.text).toContain('40 min');
+    expect(n!.text).toContain('14 h');
+  });
+
+  test('nothing while a block runs, or with less than 15 min free', () => {
+    const cands = [c('Banque', 15)];
+    expect(
+      nowSuggestion(T('13:20'), s, {
+        blocks: [{ time: '13:00', estimateMin: 30 }],
+        candidates: cands,
+      }),
+    ).toBeNull();
+    expect(
+      nowSuggestion(T('13:20'), s, {
+        blocks: [{ time: '13:30', estimateMin: 30 }],
+        candidates: cands,
+      }),
+    ).toBeNull();
+    expect(nowSuggestion(T('23:00'), s, { blocks: [], candidates: cands })).toBeNull();
+  });
+
+  test('a task with no length counts 30 min', () => {
+    const blocks = (time: string) => [{ time, estimateMin: 30 }];
+    expect(
+      nowSuggestion(T('13:00'), s, { blocks: blocks('13:30'), candidates: [c('Mail', null)] })
+        ?.taskId,
+    ).toBe('Mail');
+    expect(
+      nowSuggestion(T('13:05'), s, { blocks: blocks('13:30'), candidates: [c('Mail', null)] }),
+    ).toBeNull();
+  });
+
+  test('a stale task first, then a priority, then the longest that fits', () => {
+    const blocks = [{ time: '15:00', estimateMin: 30 }];
+    const all = [
+      c('Long', 90),
+      c('Prio', 20, { isPriority: true }),
+      c('Vieux', 45, { stale: true }),
+      c('Trop', 180),
+    ];
+    expect(nowSuggestion(T('13:00'), s, { blocks, candidates: all })?.taskId).toBe('Vieux');
+    expect(
+      nowSuggestion(T('13:00'), s, { blocks, candidates: all.filter((x) => !x.stale) })?.taskId,
+    ).toBe('Prio');
+    expect(nowSuggestion(T('13:00'), s, { blocks, candidates: [all[0], all[3]] })?.taskId).toBe(
+      'Long',
+    );
+  });
+
+  test('with no block left, until the quiet hours', () => {
+    const n = nowSuggestion(T('20:00'), s, { blocks: [], candidates: [c('Lire', 60)] });
+    expect(n!.text).toContain('22 h');
+    expect(n!.text).toContain('2 h');
   });
 });
