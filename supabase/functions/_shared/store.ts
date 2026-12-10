@@ -12,7 +12,7 @@ type Row = Record<string, unknown>;
 
 const DAY = 86_400_000;
 const TASK_COLUMNS =
-  'id, title, date, time, deadline_at, needs_prep, is_priority, status, recurrence, template_id, created_at, deleted_at';
+  'id, title, date, time, estimate_min, deadline_at, needs_prep, is_priority, status, recurrence, template_id, created_at, deleted_at';
 
 function check<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new Error(r.error.message);
@@ -27,6 +27,7 @@ function toTask(r: Row): RTask {
     title: r.title as string,
     date: (r.date as string | null) ?? null,
     time: hhmm(r.time),
+    estimateMin: (r.estimate_min as number | null) ?? null,
     deadlineAt: (r.deadline_at as string | null) ?? null,
     needsPrep: Boolean(r.needs_prep),
     isPriority: Boolean(r.is_priority),

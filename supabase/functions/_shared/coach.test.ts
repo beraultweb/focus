@@ -97,6 +97,7 @@ test('deadline placeholders are filled and the sentence starts with a capital', 
         title: 'Dossier',
         date: D,
         time: null,
+        estimateMin: null,
         deadlineAt: at('18:00').toISOString(),
         needsPrep: false,
         isPriority: true,
@@ -231,4 +232,9 @@ test('the project words use only their own placeholders, all filled', () => {
   expect(CATALOG.projectIdle[0]).toBe(
     '{title} : rien de prévu cette semaine. On met quelque chose demain ?',
   );
+});
+
+test('the first words of a block say which block starts and ask about the one before', () => {
+  expect(CATALOG.blockNext[0]).toBe("C'est l'heure de {title}. Et {prev}, c'est fini ?");
+  expect(CATALOG.blockEnd[0]).toBe("{title} devait finir à {end}. C'est fait ?");
 });

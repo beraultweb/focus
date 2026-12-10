@@ -68,6 +68,15 @@ test('an occurrence moved off today hides its template', async () => {
   expect(today).not.toContain(inbox);
 });
 
+test('tasks come with their duration', async () => {
+  const db = fakeDb({
+    tasks: [taskRow({ id: 't1', date: D, time: '09:00:00', estimate_min: 45 })],
+    push_subscriptions: [{ id: 's1', user_id: U, endpoint: 'e', p256dh: 'k', auth: 'a' }],
+  });
+  const { data } = await supabaseStore(db).loadUser(U, zonedInstant(D, '08:00', 'Europe/Paris'));
+  expect(data.tasks.find((t) => t.id === 't1')?.estimateMin).toBe(45);
+});
+
 test('the current focus session is the latest started in the last day', async () => {
   const now = new Date('2026-12-07T10:10:00Z');
   const focusRow = (p: Row): Row => ({

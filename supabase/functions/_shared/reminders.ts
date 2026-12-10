@@ -24,6 +24,9 @@ export type CoachSituation =
   | 'prep'
   | 'prepLast'
   | 'simple'
+  // Timeline blocks: the start of a block asking about the one before, the end of a block
+  | 'blockNext'
+  | 'blockEnd'
   | 'habit'
   | 'routine'
   // Message of the moment on Today
@@ -58,6 +61,8 @@ export interface RTask {
   title: string;
   date: string | null;
   time: string | null;
+  /** The block's length on the timeline; 30 min when unknown. */
+  estimateMin: number | null;
   deadlineAt: string | null;
   needsPrep: boolean;
   isPriority: boolean;
@@ -114,6 +119,8 @@ export interface Reminder {
   situation: CoachSituation;
   deadline: string | null; // « avant 14 h », « demain avant 14 h », « jeudi avant 14 h »
   body: string; // the coach's words for this step
+  /** The task the notification asks about: tapping it opens « Où en est cette tâche ? ». */
+  checkId?: string;
 }
 
 /** How late a reminder may still be sent (a missed cron minute loses nothing). */
@@ -128,7 +135,15 @@ interface Planned {
   deadline: string | null;
   /** Comes before the deadline: dropped when it is not earlier than the deadline. */
   before?: Date;
+  /** A block's words: the block before (start) or the end hour (end). */
+  prev?: string;
+  end?: string;
+  checkId?: string;
 }
+
+const MIN = 60_000;
+/** A block without a duration lasts this long on the timeline. */
+const DEFAULT_BLOCK_MIN = 30;
 
 const STEP_SITUATION: Record<string, CoachSituation> = {
   s1: 'step1',
@@ -256,10 +271,7 @@ function taskSeries(t: RTask, day: string, s: ReminderSettings): Planned[] {
       },
     ];
   }
-  // 6. Any other task of the day with a time: one reminder.
-  if (t.date === day && t.time) {
-    return [{ step: 't', at: local(t.time), situation: 'simple', deadline: null }];
-  }
+  // 6. Any other task: its hour on the timeline is handled by blockSteps.
   return [];
 }
 
@@ -273,6 +285,61 @@ function tidy(series: Planned[], day: string, s: ReminderSettings): Planned[] {
     kept.push(p);
   }
   return kept.filter((p) => !isQuiet(zonedTime(p.at, s.timezone), s));
+}
+
+interface Block {
+  t: RTask;
+  start: Date;
+  end: Date;
+}
+
+/**
+ * The timeline's steps of a task placed at an hour: one at the start of its block, asking about
+ * the block before when that one is still open, and one at its end, asking whether it is done,
+ * unless another block starts within 15 min. The hour is in the step, so a block moved later is
+ * announced again at its new hour.
+ */
+function blockSteps(b: Block, blocks: Block[], tz: string): Planned[] {
+  const startMs = b.start.getTime();
+  const sameStart = blocks
+    .filter((o) => o.t.status === 'open' && o.start.getTime() === startMs)
+    .sort((x, y) => x.t.createdAt.localeCompare(y.t.createdAt) || x.t.id.localeCompare(y.t.id));
+  const prev =
+    sameStart[0]?.t.id === b.t.id
+      ? blocks
+          .filter((o) => {
+            const e = o.end.getTime();
+            return (
+              o.t.id !== b.t.id && o.t.status === 'open' && e > startMs - 60 * MIN && e <= startMs
+            );
+          })
+          .sort((x, y) => y.end.getTime() - x.end.getTime())[0]
+      : undefined;
+  const steps: Planned[] = [
+    {
+      step: `b@${zonedTime(b.start, tz)}`,
+      at: b.start,
+      situation: prev ? 'blockNext' : 'simple',
+      deadline: null,
+      ...(prev ? { prev: prev.t.title, checkId: prev.t.id } : {}),
+    },
+  ];
+  const endMs = b.end.getTime();
+  const followed = blocks.some(
+    (o) => o.t.id !== b.t.id && o.start.getTime() >= endMs && o.start.getTime() <= endMs + 15 * MIN,
+  );
+  if (!followed) {
+    const endHour = zonedTime(b.end, tz);
+    steps.push({
+      step: `e@${endHour}`,
+      at: b.end,
+      situation: 'blockEnd',
+      deadline: null,
+      end: formatHour(endHour),
+      checkId: b.t.id,
+    });
+  }
+  return steps;
 }
 
 /** Every reminder of a local day, sorted by time. */
@@ -291,14 +358,42 @@ export function plannedReminders(day: string, data: ReminderData): Reminder[] {
         title,
         situation: p.situation,
         deadline: p.deadline,
-        body: coachText(p.situation, `${targetId}:${day}`, nth, { deadline: p.deadline ?? '' }),
+        body: coachText(p.situation, `${targetId}:${day}`, nth, {
+          deadline: p.deadline ?? '',
+          title,
+          prev: p.prev,
+          end: p.end,
+        }),
+        ...(p.checkId ? { checkId: p.checkId } : {}),
       }),
     );
   };
 
-  for (const t of withOccurrences(day, data)) {
+  const tasks = withOccurrences(day, data);
+  // The day's timeline: tasks placed at an hour, done ones too (they still fill their slot).
+  const blocks: Block[] = tasks
+    .filter(
+      (t) => t.date === day && t.time && !t.recurrence && !t.deletedAt && t.status !== 'dropped',
+    )
+    .map((t) => {
+      const start = zonedInstant(day, t.time!, s.timezone);
+      const end = new Date(start.getTime() + (t.estimateMin ?? DEFAULT_BLOCK_MIN) * MIN);
+      const midnight = zonedInstant(addDays(day, 1), '00:00', s.timezone);
+      return { t, start, end: end > midnight ? midnight : end };
+    });
+  for (const t of tasks) {
     if (t.status !== 'open' || t.deletedAt || t.recurrence) continue;
-    add('task', t.id, t.title, taskSeries(t, day, s));
+    let series = taskSeries(t, day, s);
+    const block = blocks.find((b) => b.t.id === t.id);
+    if (block) {
+      // The start of the block replaces whatever this task had in the quarter hour before.
+      const from = block.start.getTime() - 15 * MIN;
+      series = series.filter((p) => p.at.getTime() < from || p.at > block.start);
+      series = [...series, ...blockSteps(block, blocks, s.timezone)].sort(
+        (x, y) => x.at.getTime() - y.at.getTime(),
+      );
+    }
+    add('task', t.id, t.title, series);
   }
 
   const done = new Set(
