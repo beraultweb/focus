@@ -913,3 +913,13 @@ select.app-input {
   justify-content: space-between;
   gap: var(--space-3);
 }
+.app-check-task {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.app-check-actions {
+  display: grid;
+  gap: var(--space-2);
+}

@@ -9,6 +9,7 @@ import { useOpenLinks } from '../push/openLinks';
 import type { Task } from '../data/types';
 import { IconButton, TabBar, type TabItem } from '../ui/encre';
 import { AddTaskSheet } from './AddTaskSheet';
+import { CheckSheet } from './CheckSheet';
 import { FocusScreen } from './FocusScreen';
 import { AddHabitSheet, HabitSheet } from './HabitSheet';
 import { HabitsScreen } from './HabitsScreen';
@@ -50,6 +51,9 @@ export function Shell() {
   const [habitId, setHabitId] = useState<string | null>(null);
   const [routineId, setRoutineId] = useState<string | null>(null);
   const [settings, setSettings] = useState(false);
+  // « Où en est cette tâche ? »: a late block, or a notification at the start of the next one.
+  const [checkId, setCheckId] = useState<string | null>(null);
+  const closeCheck = useCallback(() => setCheckId(null), []);
   // The task to select when Focus opens from Today; a new value starts a fresh Focus screen.
   const [focusFrom, setFocusFrom] = useState<{ taskId: string | null; n: number }>({
     taskId: null,
@@ -90,6 +94,10 @@ export function Shell() {
     (id) => setHabitId(id),
     () => openFocus(),
     () => setTab('review'),
+    (id) => {
+      void ensureOccurrences(localDate());
+      setCheckId(id);
+    },
   );
 
   return (
@@ -116,7 +124,7 @@ export function Shell() {
           onFocus={openFocus}
           onReview={() => setTab('review')}
           onAddAt={(date, time) => setAdding({ at: { date, time } })}
-          onCheck={onOpen}
+          onCheck={(t) => setCheckId(t.id)}
         />
       ) : null}
       {tab === 'projects' && projectId ? (
@@ -160,6 +168,7 @@ export function Shell() {
         <RoutineSheet key={routineId} id={routineId} onClose={() => setRoutineId(null)} />
       ) : null}
       {settings ? <SettingsSheet onClose={() => setSettings(false)} /> : null}
+      {checkId ? <CheckSheet key={checkId} taskId={checkId} onClose={closeCheck} /> : null}
       {openTask && !openTask.deletedAt ? (
         <TaskSheet key={openTask.id} task={openTask} onClose={() => setOpened(null)} />
       ) : null}
