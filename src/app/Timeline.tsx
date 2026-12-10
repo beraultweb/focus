@@ -1,9 +1,9 @@
-import { useEffect, useRef, type MouseEvent } from 'react';
+import { useEffect, useRef, type MouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { focusDoneS } from '../../supabase/functions/_shared/focus.ts';
 import { toggleHabitLog, type DayHabit, type DayHabitGroup } from '../data/habits';
 import { useSettings } from '../data/settings';
 import { toggleTask } from '../data/tasks';
-import { useTimelineDay } from '../data/timeline';
+import { placeTask, useTimelineDay } from '../data/timeline';
 import type { Task } from '../data/types';
 import { formatDuration } from '../lib/format';
 import {
@@ -22,6 +22,7 @@ import {
 import { useNow } from '../lib/useToday';
 import { Badge } from '../ui/encre';
 import { Check } from '../ui/encre/components/Check';
+import { useBlockDrag, type Preview } from './useBlockDrag';
 
 /** Room for a routine's name and each of its habits, in minutes of the timeline. */
 const ROUTINE_HEAD_PX = 26;
@@ -116,23 +117,29 @@ export function Timeline({
     focusRef.current?.scrollIntoView?.({ block: 'center' });
   }, [loaded, day]);
 
-  if (!data) return null;
   const readOnly = day < today;
   const isToday = day === today;
 
-  const taskItems: Item[] = data.placed.map((task) => ({
+  const taskItems: Item[] = (data?.placed ?? []).map((task) => ({
     id: task.id,
     kind: 'task',
     task,
     ...blockOf({ time: task.time!, estimateMin: task.estimateMin }),
   }));
-  const sessions = data.sessions.map((s) => {
+  const sessions = (data?.sessions ?? []).map((s) => {
     const startMin = minutesOf(new Date(s.startedAt));
     const doneMin = Math.max(1, Math.round(focusDoneS(s, now) / 60));
     return { id: s.id, startMin, endMin: Math.min(startMin + doneMin, 24 * 60), doneMin };
   });
-  const items = [...taskItems, ...habitItems(data.habits)];
+  const items = [...taskItems, ...habitItems(data?.habits ?? [])];
   const range: Range = dayRange(settings, [...items, ...sessions]);
+  const drag = useBlockDrag({
+    range,
+    gridRef,
+    disabled: readOnly,
+    onDrop: (id, time, estimateMin) => void placeTask(id, time, estimateMin),
+  });
+  if (!data) return null;
   const laid = layoutBlocks(items);
   const height = minToY(range.endMin, range);
   const nowMin = minutesOf(now);
@@ -155,17 +162,43 @@ export function Timeline({
     onAddAt(toHHMM(clamped));
   };
 
-  const place = (b: { startMin: number; endMin: number; column: number; columns: number }) => ({
-    top: minToY(b.startMin, range),
-    height: Math.max(minToY(b.endMin, range) - minToY(b.startMin, range), 16),
-    left: `calc(var(--tl-gutter) + (100% - var(--tl-gutter)) * ${b.column / b.columns})`,
-    width: `calc((100% - var(--tl-gutter)) / ${b.columns} - 4px)`,
-  });
+  const place = (b: {
+    id: string;
+    startMin: number;
+    endMin: number;
+    column: number;
+    columns: number;
+  }) => {
+    const p = drag.preview?.id === b.id ? drag.preview : b;
+    return {
+      top: minToY(p.startMin, range),
+      height: Math.max(minToY(p.endMin, range) - minToY(p.startMin, range), 16),
+      left: `calc(var(--tl-gutter) + (100% - var(--tl-gutter)) * ${b.column / b.columns})`,
+      width: `calc((100% - var(--tl-gutter)) / ${b.columns} - 4px)`,
+    };
+  };
+  const chipItem = (t: Task): Preview => ({ id: t.id, startMin: 0, endMin: t.estimateMin ?? 30 });
+  const ghost = drag.preview && !laid.some((b) => b.id === drag.preview!.id) ? drag.preview : null;
+  const ghostTitle = ghost
+    ? [...data.unplaced, ...data.evening].find((t) => t.id === ghost.id)?.title
+    : undefined;
 
   return (
     <div className="app-tl">
-      <Band label="À placer" drop="unplaced" tasks={data.unplaced} onOpen={onOpen} />
-      <Band label="Ce soir" drop="evening" tasks={data.evening} onOpen={onOpen} />
+      <Band
+        label="À placer"
+        drop="unplaced"
+        tasks={data.unplaced}
+        onOpen={onOpen}
+        onDown={readOnly ? undefined : (t) => drag.onChip(chipItem(t))}
+      />
+      <Band
+        label="Ce soir"
+        drop="evening"
+        tasks={data.evening}
+        onOpen={onOpen}
+        onDown={readOnly ? undefined : (t) => drag.onChip(chipItem(t))}
+      />
       {/* A click on the grid itself is a click on an empty slot. */}
       <ul
         ref={gridRef}
@@ -234,8 +267,9 @@ export function Timeline({
               ref={ref}
               className={`app-tl-item app-tl-block${t.status === 'done' ? ' is-done' : ''}${
                 late ? ' is-late' : ''
-              }`}
+              }${drag.lifted === b.id ? ' app-tl-lifted' : ''}`}
               style={place(b)}
+              onPointerDown={readOnly ? undefined : drag.onBlock(b)}
             >
               {readOnly ? null : (
                 <Check
@@ -266,9 +300,27 @@ export function Timeline({
                   en retard
                 </button>
               ) : null}
+              {readOnly ? null : (
+                <div
+                  role="separator"
+                  aria-label={`Durée : ${t.title}`}
+                  className="app-tl-handle"
+                  onPointerDown={drag.onHandle(b)}
+                />
+              )}
             </li>
           );
         })}
+        {ghost ? (
+          <li
+            className="app-tl-item app-tl-block app-tl-lifted"
+            style={place({ ...ghost, column: 0, columns: 1 })}
+            aria-hidden="true"
+          >
+            <span className="app-tl-title">{ghostTitle}</span>
+            <span className="app-tl-meta">{toHHMM(ghost.startMin)}</span>
+          </li>
+        ) : null}
         {showNow ? (
           <li
             ref={focusRef}
@@ -290,11 +342,14 @@ function Band({
   drop,
   tasks,
   onOpen,
+  onDown,
 }: {
   label: string;
   drop: 'unplaced' | 'evening';
   tasks: Task[];
   onOpen: (t: Task) => void;
+  /** Starts dragging a chip onto the timeline. */
+  onDown?: (t: Task) => (e: ReactPointerEvent<HTMLElement>) => void;
 }) {
   if (!tasks.length) return null;
   return (
@@ -305,7 +360,12 @@ function Band({
       <ul aria-label={label} className="app-tl-chips">
         {tasks.map((t) => (
           <li key={t.id}>
-            <button type="button" className="app-tl-chip" onClick={() => onOpen(t)}>
+            <button
+              type="button"
+              className="app-tl-chip"
+              onClick={() => onOpen(t)}
+              onPointerDown={onDown?.(t)}
+            >
               {t.title}
             </button>
           </li>

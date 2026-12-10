@@ -876,3 +876,24 @@ select.app-input {
   box-shadow: var(--shadow-float);
   touch-action: none;
 }
+.app-tl-handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 10px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.app-tl-handle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 3px;
+  width: 24px;
+  height: 3px;
+  margin-left: -12px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  opacity: 0.5;
+}
