@@ -15,7 +15,7 @@ import { DeadlineField } from './DeadlineField';
 import { Sheet } from './Sheet';
 import { WHEN_CHIPS, planFor, whenOf } from './when';
 
-const DURATIONS = [15, 30, 60, 90];
+const DURATIONS = [15, 30, 45, 60, 90, 120];
 
 /** Everything about one task. Each change is saved at once: there is no Save button. */
 export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }) {
@@ -155,7 +155,11 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
       <fieldset className="app-field">
         <legend className="app-field-label">Durée</legend>
         <div className="app-chips">
-          {DURATIONS.map((min) => (
+          {/* A duration set by dragging the timeline shows as its own chip. */}
+          {(task.estimateMin && !DURATIONS.includes(task.estimateMin)
+            ? [...DURATIONS, task.estimateMin].sort((a, b) => a - b)
+            : DURATIONS
+          ).map((min) => (
             <Chip
               key={min}
               selected={task.estimateMin === min}

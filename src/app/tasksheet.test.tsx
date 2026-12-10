@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { db } from '../data/db';
-import { createTask } from '../data/tasks';
+import { createTask, updateTask } from '../data/tasks';
 import { localDate } from '../lib/dates';
 import { Shell } from './Shell';
 
@@ -192,4 +192,15 @@ test('the deadline of a new task can be removed before adding it', async () => {
   await userEvent.click(within(sheet).getByRole('button', { name: "Retirer l'échéance" }));
   expect(field).toHaveValue('');
   expect(within(sheet).queryByRole('button', { name: "Retirer l'échéance" })).toBeNull();
+});
+
+test('a duration set by dragging shows as its own chip, selected', async () => {
+  const t = await createTask({ title: 'Long', date: today() });
+  await updateTask(t.id, { estimateMin: 75 });
+  render(<Shell />);
+  await userEvent.click(await screen.findByRole('button', { name: /^Long/ }));
+  const sheet = await screen.findByRole('dialog');
+  expect(within(sheet).getByRole('button', { name: '1 h 15', pressed: true })).toBeInTheDocument();
+  expect(within(sheet).getByRole('button', { name: '45 min' })).toBeInTheDocument();
+  expect(within(sheet).getByRole('button', { name: '2 h' })).toBeInTheDocument();
 });

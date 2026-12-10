@@ -39,7 +39,8 @@ export function Shell() {
     setTabState(next);
     setProjectId(null);
   };
-  const [adding, setAdding] = useState(false);
+  // The add sheet; `at` when a slot of the timeline was tapped.
+  const [adding, setAdding] = useState<false | { at?: { date: string; time: string } }>(false);
   const [opened, setOpened] = useState<Task | null>(null);
   // The sheet opens at once with the tapped task, then follows it live (closes if deleted elsewhere).
   const live = useLiveQuery(() => (opened ? db.tasks.get(opened.id) : undefined), [opened?.id]);
@@ -104,7 +105,7 @@ export function Shell() {
               onClick={() => setAddingHabit({ routineId: null })}
             />
           ) : canAdd ? (
-            <IconButton label="Ajouter une tâche" icon="plus" onClick={() => setAdding(true)} />
+            <IconButton label="Ajouter une tâche" icon="plus" onClick={() => setAdding({})} />
           ) : null}
         </div>
       </div>
@@ -114,6 +115,8 @@ export function Shell() {
           onOpenHabit={setHabitId}
           onFocus={openFocus}
           onReview={() => setTab('review')}
+          onAddAt={(date, time) => setAdding({ at: { date, time } })}
+          onCheck={onOpen}
         />
       ) : null}
       {tab === 'projects' && projectId ? (
@@ -138,6 +141,7 @@ export function Shell() {
         <AddTaskSheet
           initial={tab === 'projects' ? 'someday' : 'today'}
           projectId={tab === 'projects' ? projectId : null}
+          at={adding.at}
           onClose={() => setAdding(false)}
         />
       ) : null}
