@@ -88,3 +88,20 @@ export function formatHour(hhmm: string): string {
   const [h, m] = hhmm.split(':').map(Number);
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
+
+/** Whole calendar days from one 'YYYY-MM-DD' to another (negative when `to` is earlier). */
+export function daysBetween(from: string, to: string): number {
+  const utc = (d: string) => {
+    const [y, m, day] = d.split('-').map(Number);
+    return Date.UTC(y, m - 1, day);
+  };
+  return Math.round((utc(to) - utc(from)) / 86_400_000);
+}
+
+/** 40 → '40 min', 75 → '1 h 15', 120 → '2 h' (same words as the app's formatDuration). */
+export function formatMinutes(min: number): string {
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
+}
