@@ -1,24 +1,12 @@
 // @vitest-environment node
-import { readFileSync, readdirSync } from 'node:fs';
-import { PGlite } from '@electric-sql/pglite';
-import { A } from './helpers';
+import { readFileSync } from 'node:fs';
+import type { PGlite } from '@electric-sql/pglite';
+import { A, migratedDb } from './helpers';
 
 const PLANNED_ON = '20261213120000_planned_on.sql';
 const T1 = '63000000-0000-4000-8000-000000000001';
 const T2 = '63000000-0000-4000-8000-000000000002';
 const T3 = '63000000-0000-4000-8000-000000000003';
-
-/** Every migration before planned_on, then rows, then the planned_on migration. */
-async function dbBeforePlannedOn(): Promise<PGlite> {
-  const db = new PGlite();
-  await db.exec(readFileSync('supabase/tests/supabase-shim.sql', 'utf8'));
-  for (const f of readdirSync('supabase/migrations').sort()) {
-    if (f.endsWith('_cron.sql') || f >= PLANNED_ON) continue;
-    await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'));
-  }
-  await db.exec(`insert into auth.users (id) values ('${A}')`);
-  return db;
-}
 
 const insert = (db: PGlite, id: string, date: string | null, createdAt: string) =>
   db.query(
@@ -28,7 +16,7 @@ const insert = (db: PGlite, id: string, date: string | null, createdAt: string) 
   );
 
 test('planned_on: the date from the cutoff on, the older of date and creation day before, null without date', async () => {
-  const db = await dbBeforePlannedOn();
+  const db = await migratedDb(PLANNED_ON);
   await insert(db, T1, '2026-12-14', '2026-12-07T10:00:00Z');
   await insert(db, T2, '2026-12-09', '2026-11-20T10:00:00Z');
   await insert(db, T3, null, '2026-11-20T10:00:00Z');
