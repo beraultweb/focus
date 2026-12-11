@@ -10,14 +10,14 @@ Installable web app (PWA) for iPhone, iPad, Mac and Windows. **Offline-first**, 
 
 ## Roadmap
 
-| Phase                 | Content                                                              | Status      |
-| --------------------- | -------------------------------------------------------------------- | ----------- |
-| 1. Foundation         | PWA, e-mail code sign-in, offline-first sync, tasks                  | Done        |
-| 2. Daily core         | Today screen, 3 priorities, deadlines, inbox, habits and streaks     | Done        |
-| 3. Reminders          | Web Push, escalating reminders, quiet hours, rule-based coach        | Done        |
-| 4. Focus              | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension   | Done        |
-| 5. Review             | Evening review and planning, projects, weekly review                 | Done        |
-| 6. Timeline and coach | Day timeline with drag and drop, block notifications, stronger coach | In progress |
+| Phase                 | Content                                                              | Status |
+| --------------------- | -------------------------------------------------------------------- | ------ |
+| 1. Foundation         | PWA, e-mail code sign-in, offline-first sync, tasks                  | Done   |
+| 2. Daily core         | Today screen, 3 priorities, deadlines, inbox, habits and streaks     | Done   |
+| 3. Reminders          | Web Push, escalating reminders, quiet hours, rule-based coach        | Done   |
+| 4. Focus              | Pomodoro timer, iOS Focus mode shortcut, Chrome blocking extension   | Done   |
+| 5. Review             | Evening review and planning, projects, weekly review                 | Done   |
+| 6. Timeline and coach | Day timeline with drag and drop, block notifications, stronger coach | Done   |
 
 Design: [docs/superpowers/specs](docs/superpowers/specs/2026-12-03-app-focus-design.md) · Plans: [docs/superpowers/plans](docs/superpowers/plans)
 
