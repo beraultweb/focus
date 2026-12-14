@@ -449,6 +449,17 @@
     },
   },
 
+  // Functions called without a Supabase session: the cron (its secret) and the Chrome extension
+  // (its token). Written here so a deploy without --no-verify-jwt cannot turn the check back on.
+  "functions": {
+    "send-reminders": {
+      "verify_jwt": false,
+    },
+    "focus-status": {
+      "verify_jwt": false,
+    },
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

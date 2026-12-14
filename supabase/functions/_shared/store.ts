@@ -78,9 +78,10 @@ async function currentFocusSession(
   };
 }
 
-async function taskTitle(db: SupabaseClient, id: string): Promise<string | null> {
+/** A task's title, only from the user's own tasks (the service key sees every user's). */
+async function taskTitle(db: SupabaseClient, userId: string, id: string): Promise<string | null> {
   const row = check(
-    await db.from('tasks').select('title').eq('id', id).maybeSingle(),
+    await db.from('tasks').select('title').eq('id', id).eq('user_id', userId).maybeSingle(),
   ) as Row | null;
   return (row?.title as string | undefined) ?? null;
 }
@@ -220,7 +221,9 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
       const focus = session
         ? {
             session,
-            taskTitle: first ? (tasks.get(first)?.title ?? (await taskTitle(db, first))) : null,
+            taskTitle: first
+              ? (tasks.get(first)?.title ?? (await taskTitle(db, userId, first)))
+              : null,
           }
         : null;
       return {
@@ -270,6 +273,10 @@ export function supabaseStore(db: SupabaseClient): ReminderStore {
       throw new Error(error.message);
     },
 
+    async release(userId, key) {
+      check(await db.from('reminder_log').delete().eq('user_id', userId).eq('key', key));
+    },
+
     async deleteSubscription(id) {
       check(await db.from('push_subscriptions').delete().eq('id', id));
     },
@@ -304,7 +311,7 @@ export function focusStatusStore(db: SupabaseClient): FocusStatusStore {
       );
     },
     currentSession: (userId, now) => currentFocusSession(db, userId, now),
-    taskTitle: (id) => taskTitle(db, id),
+    taskTitle: (userId, id) => taskTitle(db, userId, id),
     async blockedSites(userId) {
       const row = check(
         await db

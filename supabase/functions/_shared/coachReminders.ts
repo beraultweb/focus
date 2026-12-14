@@ -12,7 +12,7 @@ import {
   staleWords,
 } from './nudges.ts';
 import { isoWeekday } from './recurrence.ts';
-import type { Reminder, ReminderData } from './reminders.ts';
+import { plannedReminders, type Reminder, type ReminderData } from './reminders.ts';
 import { isQuiet } from './settings.ts';
 import { zonedDate, zonedInstant, zonedTime } from './time.ts';
 
@@ -53,7 +53,16 @@ export function coachReminders(day: string, data: ReminderData, sentKeys: Set<st
     });
   };
 
-  const [stale] = staleTasks(data.tasks, day, morning, s.insistence);
+  // A task already reminded at that minute (a priority's morning reminder) is not pushed twice:
+  // the slot goes to the next stale task.
+  const busy = new Set(
+    plannedReminders(day, data)
+      .filter((r) => r.at.getTime() === morning.getTime())
+      .map((r) => r.targetId),
+  );
+  const stale = staleTasks(data.tasks, day, morning, s.insistence).find(
+    (x) => !busy.has(x.task.id),
+  );
   if (stale) {
     const words = staleWords(stale.days, stale.level, stale.task.postponedCount);
     add(

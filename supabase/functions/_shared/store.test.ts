@@ -114,6 +114,23 @@ test('the current focus session is the latest started in the last day', async ()
   });
   const empty = fakeDb({ push_subscriptions: [] });
   expect((await supabaseStore(empty).loadUser(U, now)).data.focus).toBeNull();
+
+  // A task id that is someone else's (not loaded with the user's tasks): no title from it.
+  const foreign = fakeDb({
+    tasks: [taskRow({ id: 'x9', user_id: 'u2', title: 'Pas à toi', date: '2026-11-01' })],
+    focus_sessions: [
+      focusRow({
+        id: 'c',
+        task_ids: ['x9'],
+        started_at: '2026-12-07T10:00:00Z',
+        ends_at: '2026-12-07T10:25:00Z',
+      }),
+    ],
+    push_subscriptions: [],
+  });
+  const lookup = (await supabaseStore(foreign).loadUser(U, now)).data.focus;
+  expect(lookup?.session.id).toBe('c');
+  expect(lookup?.taskTitle).toBeNull();
 });
 
 test('loadUser returns the validated review days', async () => {

@@ -37,6 +37,9 @@ export function MomentCoach({
       deadlineAt: p.deadlineAt,
       done: p.status === 'done',
     })),
+    tasks: tasks
+      .filter((t) => !t.isPriority)
+      .map((t) => ({ title: t.title, deadlineAt: t.deadlineAt, done: t.status === 'done' })),
     habits: habits.map((h) => ({
       id: h.habit.id,
       name: h.habit.name,

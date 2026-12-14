@@ -76,6 +76,9 @@ function fakeStore(
       log.add(k);
       return true;
     },
+    async release(userId, key) {
+      log.delete(`${userId}|${key}`);
+    },
     async deleteSubscription(id) {
       deleted.push(id);
     },
@@ -246,5 +249,40 @@ test('a review reminder opens the Bilan', () => {
     body: 'Deux minutes pour faire le point ?',
     tag: 'review',
     url: '/?review=1',
+  });
+});
+
+describe('a push the service could not take now (5xx, 429, network)', () => {
+  const busy = (): PushResult => ({ outcome: 'error', status: 503 });
+
+  test('is tried again the next minute', async () => {
+    const { store, log } = fakeStore({ A: { tasks: [dueTask], subs: [sub('s1')] } });
+    let answer = busy;
+    const { sender, sent } = fakeSender(() => answer());
+    await runReminders(NOW, store, sender);
+    expect(log.size).toBe(0);
+    answer = () => ({ outcome: 'ok' });
+    await runReminders(new Date(NOW.getTime() + 60_000), store, sender);
+    expect(sent).toHaveLength(1);
+    expect(log.size).toBe(1);
+  });
+
+  test('is not tried again when another device got it, or when the error is final', async () => {
+    for (const result of [
+      (s: PushSub): PushResult => (s.id === 's1' ? { outcome: 'ok' } : busy()),
+      (): PushResult => ({ outcome: 'error', status: 403 }),
+    ]) {
+      const { store, log } = fakeStore({ A: { tasks: [dueTask], subs: [sub('s1'), sub('s2')] } });
+      await runReminders(NOW, store, fakeSender(result).sender);
+      expect(log.size).toBe(1);
+    }
+  });
+
+  test('is kept as failed on its last minute', async () => {
+    const { store, log, results } = fakeStore({ A: { tasks: [dueTask], subs: [sub('s1')] } });
+    // The block started at 10:00; at 10:09 it is the last minute it can still go out.
+    await runReminders(zonedInstant(D, '10:09', 'Europe/Paris'), store, fakeSender(busy).sender);
+    expect(log.size).toBe(1);
+    expect(results.get(`A|task:t1:${D}:b@10:00`)).toBe('error 503');
   });
 });

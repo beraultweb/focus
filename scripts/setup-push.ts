@@ -47,6 +47,31 @@ export function secretsEnv(values: Record<string, string>): string {
   );
 }
 
+/** What can stop the script: the process itself, and the readline asking a question. */
+interface Stoppable {
+  once(event: 'SIGINT' | 'exit', listener: () => void): unknown;
+}
+
+/**
+ * A private temporary folder for a secret, removed however the script ends: normally, on an
+ * error, or with Ctrl+C (at a question, readline gets the Ctrl+C instead of the process).
+ */
+export function secretDir(
+  proc: Stoppable & { exit(code: number): void } = process,
+  question?: Stoppable,
+): { path: string; remove: () => void } {
+  const path = mkdtempSync(join(tmpdir(), 'focus-'));
+  const remove = () => rmSync(path, { recursive: true, force: true });
+  const stop = () => {
+    remove();
+    proc.exit(130);
+  };
+  proc.once('exit', remove);
+  proc.once('SIGINT', stop);
+  question?.once('SIGINT', stop);
+  return { path, remove };
+}
+
 function setEnvLocal(name: string, value: string) {
   const file = '.env.local';
   const lines = existsSync(file) ? readFileSync(file, 'utf8').split('\n') : [];
@@ -69,8 +94,8 @@ async function main() {
   const keys = await generateVapidJwk();
   const cronSecret = randomBytes(32).toString('base64url');
 
-  const dir = mkdtempSync(join(tmpdir(), 'focus-'));
-  const file = join(dir, 'secrets.env');
+  const dir = secretDir(process, rl);
+  const file = join(dir.path, 'secrets.env');
   try {
     writeFileSync(
       file,
@@ -79,7 +104,7 @@ async function main() {
     );
     execFileSync('npx', ['supabase', 'secrets', 'set', '--env-file', file], { stdio: 'inherit' });
   } finally {
-    rmSync(dir, { recursive: true, force: true });
+    dir.remove();
   }
 
   const publicKey = vapidPublicKeyFromJwk(keys.publicKey);
@@ -94,12 +119,12 @@ async function main() {
     copy('');
     console.log('Presse-papiers vidé.');
   } else {
-    const keep = mkdtempSync(join(tmpdir(), 'focus-'));
-    const secretFile = join(keep, 'cron_secret.txt');
+    const keep = secretDir(process, rl);
+    const secretFile = join(keep.path, 'cron_secret.txt');
     writeFileSync(secretFile, cronSecret, { mode: 0o600 });
     console.log(`Copie le contenu de ${secretFile} dans le Vault, sous le nom cron_secret.`);
     await rl.question('Appuie sur Entrée quand c’est fait… ');
-    rmSync(keep, { recursive: true, force: true });
+    keep.remove();
   }
   rl.close();
 }

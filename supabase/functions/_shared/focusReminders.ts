@@ -3,6 +3,7 @@
 // apply (the user asked for this session).
 import { coachText } from './coach.ts';
 import { PAUSE_MAX_MS } from './focus.ts';
+import { formatMinutes } from './time.ts';
 import { CATCH_UP_MS, type CoachSituation, type Reminder, type ReminderData } from './reminders.ts';
 
 const MINUTE = 60_000;
@@ -27,11 +28,24 @@ export function dueFocusReminders(
     });
     end += PAUSE_MAX_MS;
   }
-  if (open) events.push({ step: 'end', at: end, situation: 'focusEnd' });
+  if (open) {
+    events.push({
+      step: 'end',
+      at: end,
+      situation: s.breakMin > 0 ? 'focusEnd' : 'focusEndNoBreak',
+    });
+  }
   if (s.breakMin > 0) {
     events.push({ step: 'breakEnd', at: end + s.breakMin * MINUTE, situation: 'focusBreakEnd' });
   }
 
+  // The focus time left when the pause began: what is left when it resumes.
+  const left =
+    s.pausedAt !== null
+      ? formatMinutes(
+          Math.max(1, Math.round((Date.parse(s.endsAt) - Date.parse(s.pausedAt)) / MINUTE)),
+        )
+      : '';
   const t = now.getTime();
   return events
     .filter((e) => e.at <= t && t < e.at + CATCH_UP_MS)
@@ -45,7 +59,10 @@ export function dueFocusReminders(
       title: 'Focus',
       situation: e.situation,
       deadline: null,
-      body: coachText(e.situation, `${s.id}:${e.step}`, 0, { title: taskTitle ?? '' }),
+      body: coachText(e.situation, `${s.id}:${e.step}`, 0, {
+        title: taskTitle ?? 'ta session',
+        left,
+      }),
     }))
     .filter((r) => !sentKeys.has(r.key));
 }

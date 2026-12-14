@@ -1,7 +1,7 @@
 // One run of send-reminders: for every user with a subscription, claim each due reminder in
 // reminder_log, then push it. Pure orchestration: storage and sending are passed in.
 import { dueFocusReminders } from './focusReminders.ts';
-import { dueReminders, type Reminder, type ReminderData } from './reminders.ts';
+import { CATCH_UP_MS, dueReminders, type Reminder, type ReminderData } from './reminders.ts';
 
 export interface PushSub {
   id: string;
@@ -26,6 +26,8 @@ export interface ReminderStore {
   ): Promise<{ data: ReminderData; sentKeys: Set<string>; subs: PushSub[] }>;
   /** Writes the reminder in reminder_log; false when another run already did (unique key). */
   claim(userId: string, r: Reminder): Promise<boolean>;
+  /** Gives a claim back, so the next run sends the reminder again. */
+  release(userId: string, key: string): Promise<void>;
   deleteSubscription(id: string): Promise<void>;
   /** Keeps what the push services answered for this reminder (e.g. « ok, error 403 »). */
   recordResult(userId: string, key: string, result: string): Promise<void>;
@@ -58,9 +60,15 @@ export function payloadOf(r: Reminder): PushPayload {
   return { title: r.title, body: r.body, tag: r.targetId, url };
 }
 
+/** The push service may take it later: overloaded (5xx), too many requests (429), unreachable. */
+const retryable = (r: PushResult) =>
+  r.outcome === 'error' &&
+  (r.status === 'network' || r.status === 429 || (typeof r.status === 'number' && r.status >= 500));
+
 /**
  * Claims before sending, so a reminder goes out at most once even when two runs overlap.
- * A failed push is not retried (the next step will come anyway).
+ * When no device got it and the push service may take it later, the claim is given back and the
+ * next minute tries again, until the reminder's last minute (then the failure is kept).
  */
 export async function runReminders(
   now: Date,
@@ -81,8 +89,13 @@ export async function runReminders(
         if (!(await store.claim(userId, r))) continue;
         const payload = payloadOf(r);
         const answers: string[] = [];
+        let delivered = false;
+        let retry = false;
         for (const sub of live) {
-          const { outcome, status } = await sender.send(sub, payload);
+          const answer = await sender.send(sub, payload);
+          const { outcome, status } = answer;
+          if (outcome === 'ok') delivered = true;
+          if (retryable(answer)) retry = true;
           answers.push(outcome === 'error' ? `error ${status ?? '?'}` : outcome);
           if (outcome === 'ok') result.sent++;
           else if (outcome === 'error') result.errors++;
@@ -92,7 +105,9 @@ export async function runReminders(
             live = live.filter((s) => s.id !== sub.id);
           }
         }
-        await store.recordResult(userId, r.key, answers.join(', '));
+        const lastMinute = now.getTime() >= r.at.getTime() + CATCH_UP_MS - 60_000;
+        if (!delivered && retry && !lastMinute) await store.release(userId, r.key);
+        else await store.recordResult(userId, r.key, answers.join(', '));
       }
     } catch (e) {
       result.errors++;

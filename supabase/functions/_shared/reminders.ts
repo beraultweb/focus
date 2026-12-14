@@ -57,6 +57,7 @@ export type CoachSituation =
   | 'focusBreak'
   | 'focusOutcome'
   | 'focusEnd'
+  | 'focusEndNoBreak'
   | 'focusResume'
   | 'focusBreakEnd'
   // Evening review: the notification, then the words on the review screen
@@ -249,7 +250,9 @@ function taskSeries(t: RTask, day: string, s: ReminderSettings): Planned[] {
     if (!gentle) {
       for (let k = 1; k <= 12; k++) {
         const at = new Date(E.getTime() + 2 * k * HOUR);
-        if (zonedDate(at, tz) !== day || isQuiet(zonedTime(at, tz), s)) break;
+        if (zonedDate(at, tz) !== day) break;
+        // An early deadline is followed up once the quiet hours end (tidy drops the quiet ones).
+        if (isQuiet(zonedTime(at, tz), s)) continue;
         series.push({ step: `a${k}`, at, situation: 'after', deadline: `avant ${eHour}` });
       }
     }
@@ -260,12 +263,20 @@ function taskSeries(t: RTask, day: string, s: ReminderSettings): Planned[] {
   if (E && tomorrow && t.needsPrep) {
     return towards(local(s.prepTime), 'p', `demain avant ${eHour}`);
   }
-  // 3. A priority of the day (no deadline, a later one, or one already past).
+  // 3. A priority of the day (no deadline, a later one, or one already past). Due tomorrow, its
+  // last reminder is the one of the day before (« demain avant 14 h »).
   if (t.isPriority && t.date === day) {
     const all: Planned[] = [
       { step: 's1', at: local(s.morningTime), situation: 'priority1', deadline: null },
       { step: 's2', at: local(s.afternoonTime), situation: 'priority2', deadline: null },
-      { step: 's3', at: local(s.lateAfternoonTime), situation: 'priority3', deadline: null },
+      E && tomorrow
+        ? {
+            step: 'eve',
+            at: local(s.lateAfternoonTime),
+            situation: 'eve',
+            deadline: `demain avant ${eHour}`,
+          }
+        : { step: 's3', at: local(s.lateAfternoonTime), situation: 'priority3', deadline: null },
     ];
     return gentle ? all.filter((p) => p.step !== 's2') : all;
   }
