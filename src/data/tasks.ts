@@ -40,12 +40,6 @@ async function prioritiesOn(date: string, exceptId?: string): Promise<number> {
 }
 
 /**
- * Creates a task. A task without a day goes on its deadline's day (spec §5.3). A star on a task
- * without a day plans it for today. A star asked for on a day that already has three priorities
- * is not given, and the task keeps the day it would have had: callers compare task.isPriority
- * with what they asked to tell the user.
- */
-/**
  * The first day a task was planned for: set by its first date, kept when it is pushed back,
  * moved to an earlier date when brought forward, and cleared when it goes back to « Un jour ».
  * Planned by hand for a day after today, it starts over from that day: the coach counts the days
@@ -61,6 +55,12 @@ export function plannedOnAfter(
   return before.plannedOn && before.plannedOn < date ? before.plannedOn : date;
 }
 
+/**
+ * Creates a task. A task without a day goes on its deadline's day (spec §5.3). A star on a task
+ * without a day plans it for today. A star asked for on a day that already has three priorities
+ * is not given, and the task keeps the day it would have had: callers compare task.isPriority
+ * with what they asked to tell the user.
+ */
 export async function createTask(input: {
   title: string;
   date: string | null;
