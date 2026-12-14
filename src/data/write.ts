@@ -12,7 +12,10 @@ export async function saveRow(table: SyncedTable, row: Synced): Promise<void> {
   localWrites.dispatchEvent(new Event('write'));
 }
 
-/** Applies a change to a stored row, stamps the device time, and queues it. */
+/**
+ * Applies a change to a stored row, stamps the device time, and queues it. A change that
+ * changes nothing writes nothing: a new stamp could win over a newer write from another device.
+ */
 export async function patchRow<T extends Synced>(
   table: SyncedTable,
   id: string,
@@ -20,5 +23,10 @@ export async function patchRow<T extends Synced>(
 ): Promise<void> {
   const row = (await TABLES[table].local().get(id)) as T | undefined;
   if (!row) return;
-  await saveRow(table, { ...row, ...change(row), clientUpdatedAt: new Date().toISOString() });
+  const patch = change(row);
+  const same = (k: string) =>
+    JSON.stringify((patch as Record<string, unknown>)[k]) ===
+    JSON.stringify((row as Record<string, unknown>)[k]);
+  if (Object.keys(patch).every(same)) return;
+  await saveRow(table, { ...row, ...patch, clientUpdatedAt: new Date().toISOString() });
 }

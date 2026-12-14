@@ -153,14 +153,17 @@ export function FocusScreen({ preselect }: { preselect: string | null }) {
     const restLeft = state.phaseEndsAt ? (state.phaseEndsAt.getTime() - now.getTime()) / 1000 : 0;
     return (
       <div className="app-focus">
-        <FocusTimer
-          className="app-focus-break"
-          total={Math.max(1, current.breakMin * 60)}
-          remaining={restLeft}
-          phase="Pause"
-          task={taskLabel(tasks)}
-          sub={state.phase === 'break' ? 'Session terminée' : undefined}
-        />
+        {/* No break (or a break already over): no « Pause » timer stuck at 0:00. */}
+        {state.phase === 'break' ? (
+          <FocusTimer
+            className="app-focus-break"
+            total={Math.max(1, current.breakMin * 60)}
+            remaining={restLeft}
+            phase="Pause"
+            task={taskLabel(tasks)}
+            sub="Session terminée"
+          />
+        ) : null}
         {coach}
         {state.needsOutcome ? (
           <FocusOutcomeSheet key={current.id} session={current} />

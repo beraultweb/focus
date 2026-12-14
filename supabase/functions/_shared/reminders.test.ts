@@ -565,3 +565,39 @@ test('a task flagged for its postpones says so, not « 1 jour »', () => {
   expect(r.body).toContain('3 fois');
   expect(r.body).not.toMatch(/jour/);
 });
+
+describe('cleanup (issues #36 and 6.2)', () => {
+  test('a deadline before the end of the quiet hours is followed up once they end', () => {
+    const rs = plannedReminders(D, data([task({ deadlineAt: iso(D, '04:00') })]));
+    expect(rs.filter((r) => r.situation === 'after').map((r) => zonedTime(r.at, TZ))).toEqual([
+      '08:00',
+      '10:00',
+      '12:00',
+      '14:00',
+      '16:00',
+      '18:00',
+      '20:00',
+    ]);
+  });
+
+  test('a priority of the day due tomorrow says « demain avant » in its last reminder', () => {
+    const p = task({ isPriority: true, deadlineAt: iso(addDays(D, 1), '14:00') });
+    const rs = plannedReminders(D, data([p]));
+    expect(times(rs)).toEqual(['08:00', '13:30', '17:30']);
+    expect(rs.map((r) => r.situation)).toEqual(['priority1', 'priority2', 'eve']);
+    expect(rs[2].deadline).toBe('demain avant 14 h');
+    const gentle = plannedReminders(D, data([p], { s: { insistence: 'gentle' } }));
+    expect(gentle.map((r) => r.situation)).toEqual(['priority1', 'eve']);
+  });
+
+  test('a stale priority gets its own morning reminder, and the coach slot goes to the next', () => {
+    const MON = '2026-12-14';
+    const prio = task({ id: 'prio', date: MON, isPriority: true, plannedOn: '2026-12-01' });
+    const other = task({ id: 'other', date: '2026-12-11', plannedOn: '2026-12-02' });
+    const due = dueReminders(zonedInstant(MON, '08:00', TZ), data([prio, other]), new Set());
+    expect(due.map((r) => r.key)).toEqual(
+      expect.arrayContaining([`task:prio:${MON}:s1`, `coach:other:${MON}:stale`]),
+    );
+    expect(due.filter((r) => r.targetId === 'prio')).toHaveLength(1);
+  });
+});

@@ -102,6 +102,20 @@ export async function finishFocus(
   }));
 }
 
+/**
+ * A session started on another device while this one ran (neither knew of the other) is
+ * stopped where the newer one began, so its time does not count twice. Run after a pull.
+ */
+export async function stopSuperseded(now = new Date()): Promise<void> {
+  const sessions = (await db.focusSessions.toArray()).filter((s) => !s.deletedAt);
+  for (const s of sessions.filter(isOpen)) {
+    const next = sessions
+      .filter((o) => o.id !== s.id && o.startedAt > s.startedAt)
+      .reduce<string | null>((a, o) => (!a || o.startedAt < a ? o.startedAt : a), null);
+    if (next) await stopFocus(s.id, new Date(Math.min(Date.parse(next), now.getTime())));
+  }
+}
+
 /** The session to show: the latest started, while it runs, rests, or awaits its outcome. */
 export function currentFocus(sessions: FocusSession[], now: Date): FocusSession | null {
   const latest = sessions

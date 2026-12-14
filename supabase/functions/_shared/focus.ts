@@ -126,8 +126,12 @@ export function siteDomain(input: string): string | null {
   } catch {
     return null;
   }
-  host = host.replace(/^www\./, '');
-  if (!host.includes('.') || !/^[a-z0-9.-]+$/.test(host) || host.startsWith('.')) return null;
+  host = host.replace(/^www\./, '').replace(/\.$/, '');
+  if (!/^[a-z0-9.-]+$/.test(host)) return null;
+  const labels = host.split('.');
+  if (labels.length < 2) return null;
+  // Every part between dots: not empty, not starting or ending with a dash.
+  if (labels.some((l) => !l || l.startsWith('-') || l.endsWith('-'))) return null;
   return host;
 }
 

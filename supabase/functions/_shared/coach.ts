@@ -6,7 +6,7 @@ import type { CoachSituation } from './reminders.ts';
 import { daysWord, missedDays, staleWords, type Level, type Missed } from './nudges.ts';
 import { isoWeekday } from './recurrence.ts';
 import { isQuiet, type ReminderSettings } from './settings.ts';
-import { formatHour, formatMinutes, zonedDate, zonedInstant, zonedTime } from './time.ts';
+import { addDays, formatHour, formatMinutes, zonedDate, zonedInstant, zonedTime } from './time.ts';
 
 export const CATALOG: Record<CoachSituation, readonly string[]> = {
   step1: [
@@ -224,15 +224,22 @@ export const CATALOG: Record<CoachSituation, readonly string[]> = {
     "Session terminée. Note ce que tu as avancé avant d'oublier.",
     'Bien joué pour cette session. Un mot sur ce que tu as fait ?',
   ],
+  // The end of the focus time, with a break after it, then without one.
   focusEnd: [
-    'Session terminée. Bien joué, prends ta pause.',
-    "C'est fini pour cette session. Lève-toi un moment.",
-    'Temps écoulé. Tu as tenu : pause.',
+    "Session terminée. Qu'as-tu accompli ? Note-le, puis prends ta pause.",
+    "C'est fini pour cette session. Dis ce que tu as fait, puis lève-toi un moment.",
+    'Temps écoulé. Coche ce que tu as fini, puis pause.',
   ],
+  focusEndNoBreak: [
+    "Session terminée. Qu'as-tu accompli ? Note-le maintenant.",
+    "C'est fini pour cette session. Dis ce que tu as fait.",
+    'Temps écoulé. Coche ce que tu as fini.',
+  ],
+  // {title}: the session's task, or « ta session »; {left}: the focus time left, « 12 min ».
   focusResume: [
-    'La pause est finie. On reprend.',
-    "Cinq minutes, c'est passé. Retour au travail.",
-    'Ta session repart. Reviens à ce que tu faisais, tout de suite.',
+    "C'est reparti : {title}, encore {left}.",
+    'Pause finie. Retour à {title}, encore {left}.',
+    'On reprend : {title}, plus que {left}. Tout de suite.',
   ],
   focusBreakEnd: [
     'La pause est terminée. Une autre session ?',
@@ -352,6 +359,8 @@ export function coachOfMoment(
   s: ReminderSettings,
   input: {
     priorities: Array<{ title: string; deadlineAt: string | null; done: boolean }>;
+    /** Today's other tasks: one due within 3 hours is the first thing said, like a priority. */
+    tasks?: Array<{ title: string; deadlineAt: string | null; done: boolean }>;
     habits: Array<{ id?: string; name: string; streak: number; done: boolean }>;
     stale?: { id: string; title: string; days: number; level: Level; postponed?: number } | null;
     missed?: Missed | null;
@@ -377,7 +386,7 @@ export function coachOfMoment(
   const open = input.priorities.filter((p) => !p.done);
   const today = input.today ?? { total: 0, done: 0 };
 
-  const urgent = open.find((p) => {
+  const urgent = [...open, ...(input.tasks ?? []).filter((t) => !t.done)].find((p) => {
     if (!p.deadlineAt) return false;
     const left = Date.parse(p.deadlineAt) - now.getTime();
     return left > 0 && left <= 3 * 3_600_000;
@@ -467,7 +476,10 @@ export function nowSuggestion(
   const day = zonedDate(now, tz);
   if (isQuiet(zonedTime(now, tz), s)) return null;
   const t = now.getTime();
-  let until = zonedInstant(day, s.quietStart, tz).getTime();
+  // Until the quiet hours when they start later today, else until midnight.
+  const quiet = zonedInstant(day, s.quietStart, tz).getTime();
+  const midnight = zonedInstant(addDays(day, 1), '00:00', tz).getTime();
+  let until = s.quietStart !== s.quietEnd && quiet > t ? quiet : midnight;
   for (const b of input.blocks) {
     const start = zonedInstant(day, b.time, tz).getTime();
     const end = start + (b.estimateMin ?? DEFAULT_TASK_MIN) * 60_000;
@@ -492,7 +504,7 @@ export function nowSuggestion(
       title: pick.title,
       dur: formatMinutes(length(pick)),
       free: formatMinutes(free),
-      until: formatHour(zonedTime(new Date(until), tz)),
+      until: until === midnight ? 'minuit' : formatHour(zonedTime(new Date(until), tz)),
     }),
   };
 }

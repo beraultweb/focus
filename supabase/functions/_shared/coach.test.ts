@@ -485,3 +485,32 @@ test('on Today too, a task flagged for its postpones counts them', () => {
   expect(m).toMatchObject({ situation: 'pushed', target: { kind: 'task', id: 't1' } });
   expect(m!.text).toContain('4 fois');
 });
+
+describe('cleanup (issues #36 and 6.2)', () => {
+  const s = DEFAULT_SETTINGS;
+  const T = (hhmm: string) => zonedInstant('2026-12-15', hhmm, 'Europe/Paris');
+  const banque = { id: 'b', title: 'Banque', estimateMin: 30, isPriority: false, stale: false };
+
+  test('a task that is not a priority, due in less than 3 hours, comes first too', () => {
+    const m = coachOfMoment(T('16:00'), s, {
+      priorities: [],
+      tasks: [{ title: 'Devis', deadlineAt: T('18:00').toISOString(), done: false }],
+      habits: [],
+    });
+    expect(m).toMatchObject({ situation: 'momentDeadline' });
+    expect(m!.text).toContain('Devis');
+  });
+
+  test('« Maintenant » shows when the quiet hours start after midnight', () => {
+    const late = { ...s, quietStart: '00:30', quietEnd: '07:00' };
+    const n = nowSuggestion(T('21:00'), late, { blocks: [], candidates: [banque] });
+    expect(n?.taskId).toBe('b');
+    expect(n!.text).toContain('minuit');
+  });
+
+  test('« Maintenant » shows when the quiet hours are off', () => {
+    const off = { ...s, quietStart: '22:00', quietEnd: '22:00' };
+    const n = nowSuggestion(T('22:30'), off, { blocks: [], candidates: [banque] });
+    expect(n?.taskId).toBe('b');
+  });
+});

@@ -6,6 +6,7 @@ import { isConfigured, supabase } from './auth/supabase';
 import { useSession } from './auth/useSession';
 import { supabaseBackend } from './sync/backend';
 import { startSync } from './sync/engine';
+import { stopSuperseded } from './data/focus';
 import { syncTimezone } from './data/settings';
 import { refreshPushSubscription } from './push/push';
 
@@ -19,6 +20,8 @@ export default function App() {
     return startSync(supabaseBackend(supabase), () => userId, {
       // Once the account's settings are on the device, never before.
       onPulled: () => {
+        // A focus session started elsewhere may have replaced one running here.
+        void stopSuperseded();
         if (zoneChecked) return;
         zoneChecked = true;
         void syncTimezone();

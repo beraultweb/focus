@@ -17,8 +17,8 @@ function fakeStore(session: FocusSessionCore | null) {
     async currentSession(userId) {
       return userId === 'u1' ? session : null;
     },
-    async taskTitle(id) {
-      return id === 't1' ? 'Dossier' : null;
+    async taskTitle(userId, id) {
+      return userId === 'u1' && id === 't1' ? 'Dossier' : null;
     },
     async blockedSites() {
       return ['youtube.com', 'reddit.com'];

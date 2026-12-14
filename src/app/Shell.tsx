@@ -66,6 +66,7 @@ export function Shell() {
   const closeProject = useCallback(() => setProjectId(null), []);
   const canAdd = tab === 'today' || tab === 'projects' || tab === 'habits';
   /** A notification's task may not be on the device yet (today's occurrence, a pull in progress). */
+  const [linkMissing, setLinkMissing] = useState(false);
   async function openLinkedTask(id: string) {
     await ensureOccurrences(localDate());
     for (let i = 0; i < 10; i++) {
@@ -76,6 +77,9 @@ export function Shell() {
       }
       await new Promise((r) => setTimeout(r, 500));
     }
+    // Still not here after 5 s (offline, or deleted elsewhere): say so instead of nothing.
+    setLinkMissing(true);
+    setTimeout(() => setLinkMissing(false), 6000);
   }
   // A session whose focus time ended while the app was closed asks « Qu'as-tu accompli ? » at once.
   useEffect(() => {
@@ -117,6 +121,11 @@ export function Shell() {
           ) : null}
         </div>
       </div>
+      {linkMissing ? (
+        <p className="app-muted" role="status">
+          Cette tâche n'est pas sur cet appareil.
+        </p>
+      ) : null}
       {tab === 'today' ? (
         <TodayScreen
           onOpen={onOpen}

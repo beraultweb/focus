@@ -16,7 +16,7 @@ export interface FocusStatusStore {
   /** Notes when the computer last asked. */
   touch(hash: string, now: Date): Promise<void>;
   currentSession(userId: string, now: Date): Promise<FocusSessionCore | null>;
-  taskTitle(id: string): Promise<string | null>;
+  taskTitle(userId: string, id: string): Promise<string | null>;
   blockedSites(userId: string): Promise<string[]>;
 }
 
@@ -49,7 +49,7 @@ export async function focusStatus(
       phase: state.phase,
       phaseEndsAt: state.phaseEndsAt?.toISOString() ?? null,
       sessionId: session.id,
-      taskTitle: first ? await store.taskTitle(first) : null,
+      taskTitle: first ? await store.taskTitle(userId, first) : null,
       blockedSites,
     },
   };

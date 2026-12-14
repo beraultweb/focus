@@ -125,4 +125,15 @@ describe('reminders schema', () => {
     await db.query('delete from public.push_subscriptions');
     expect((await db.query('select * from public.push_subscriptions')).rows).toHaveLength(0);
   });
+
+  test('the reminder function can give back a reminder it could not send', async () => {
+    const db = await freshDb();
+    await db.exec('set role service_role');
+    await db.query(
+      `insert into public.reminder_log (user_id, key, step) values ($1, 'task:x:2026-12-06:s1', 's1')`,
+      [A],
+    );
+    await db.query(`delete from public.reminder_log where key = 'task:x:2026-12-06:s1'`);
+    expect((await db.query('select * from public.reminder_log')).rows).toHaveLength(0);
+  });
 });

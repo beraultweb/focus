@@ -45,7 +45,7 @@ test("an expired pause sends « c'est reparti » and moves the end by 5 minutes"
   expect(dueFocusReminders(at('10:14'), paused, new Set())).toEqual([]);
   const [resume] = dueFocusReminders(at('10:15', 10), paused, new Set());
   expect(resume).toMatchObject({ step: 'resume', situation: 'focusResume', at: at('10:15') });
-  expect(CATALOG.focusResume).toContain(resume.body);
+  expect(resume.body).toContain('Dossier');
   expect(dueFocusReminders(at('10:26'), paused, new Set())).toEqual([]);
   expect(dueFocusReminders(at('10:30', 5), paused, new Set())[0]).toMatchObject({
     step: 'end',
@@ -95,4 +95,24 @@ test('focus notifications ignore quiet hours', () => {
 test('a late cron run within 10 minutes still sends, later does not', () => {
   expect(dueFocusReminders(at('10:34', 59), focus({ breakMin: 0 }), new Set())).toHaveLength(1);
   expect(dueFocusReminders(at('10:35'), focus({ breakMin: 0 }), new Set())).toHaveLength(0);
+});
+
+test('the end of a session with no break asks what was done, without « pause »', () => {
+  const [r] = dueFocusReminders(at('10:25', 30), focus({ breakMin: 0 }), new Set());
+  expect(r.situation).toBe('focusEndNoBreak');
+  expect(r.body.toLowerCase()).not.toContain('pause');
+  expect(r.body).toMatch(/accompli|fait|fini/);
+  const [withBreak] = dueFocusReminders(at('10:25', 30), focus(), new Set());
+  expect(withBreak.body).toMatch(/accompli|fait|fini/);
+});
+
+test('the resume after a pause names the task and the minutes left', () => {
+  const paused = focus({ status: 'paused', pausedAt: at('10:13').toISOString() });
+  const [resume] = dueFocusReminders(at('10:18', 10), paused, new Set());
+  expect(resume.body).toContain('Dossier');
+  expect(resume.body).toContain('12 min');
+  const noTask = { ...paused, taskTitle: null };
+  const [plain] = dueFocusReminders(at('10:18', 10), noTask, new Set());
+  expect(plain.body).toContain('12 min');
+  expect(plain.body).not.toMatch(/ {2}|: ,/);
 });

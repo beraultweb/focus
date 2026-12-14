@@ -3,7 +3,7 @@ import { notifyPriorityLimit, priorityEvents } from '../data/priorityEvents';
 import { setPriority } from '../data/tasks';
 
 export const PRIORITY_LIMIT_TEXT =
-  "Trois priorités, c'est le maximum. Termine ou retire l'une d'elles avant d'en ajouter une autre.";
+  "Trois priorités, c'est le maximum. Retire l'une d'elles avant d'en ajouter une autre.";
 
 export { notifyPriorityLimit };
 const bus = priorityEvents;

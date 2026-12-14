@@ -75,7 +75,7 @@ test('the task sheet shows the next reminder', async () => {
 
   const plain = await createTask({ title: 'Sans heure', date: D });
   render(<TaskSheet task={plain} onClose={() => {}} />);
-  expect(await screen.findByText('Pas de rappel prévu')).toBeInTheDocument();
+  expect(await screen.findByText('Pas de rappel')).toBeInTheDocument();
 });
 
 test('Today shows one coach message, the refused priority first', async () => {

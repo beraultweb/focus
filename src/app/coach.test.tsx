@@ -66,3 +66,13 @@ test('nothing to say: no coach message, no « Maintenant »', async () => {
   expect(document.querySelector('.en-coach')).toBeNull();
   expect(screen.queryByRole('button', { name: /^Maintenant/ })).not.toBeInTheDocument();
 });
+
+test('a task due in less than 3 hours is named first, even when it is not a priority', async () => {
+  await createTask({
+    title: 'Devis',
+    date: '2026-12-10',
+    deadlineAt: new Date(2026, 11, 10, 17, 0).toISOString(),
+  });
+  render(<Shell />);
+  expect(await screen.findByText(/Devis.*17 h|17 h.*Devis/)).toBeInTheDocument();
+});

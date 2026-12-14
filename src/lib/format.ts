@@ -57,7 +57,7 @@ export function formatRecurrence(rec: {
 
 /** The next reminder of a task: « Prochain rappel : aujourd'hui 13 h 30 », « … demain 8 h », « … jeu. 8 h ». */
 export function formatNextReminder(at: Date | null, now: Date, tz: string): string {
-  if (!at) return 'Pas de rappel prévu';
+  if (!at) return 'Pas de rappel';
   const day = zonedDate(at, tz);
   const today = zonedDate(now, tz);
   const label =

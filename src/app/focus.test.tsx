@@ -269,3 +269,12 @@ test("the app opens on « Qu'as-tu accompli ? » when the focus time ended while
   render(<Shell />);
   expect(await screen.findByRole('dialog', { name: "Qu'as-tu accompli ?" })).toBeInTheDocument();
 });
+
+test("with no break, « Qu'as-tu accompli ? » has no « Pause » timer at 0:00 behind it", async () => {
+  const t = await createTask({ title: 'Dossier', date: D, isPriority: true });
+  await startFocus({ taskIds: [t.id], plannedMin: 25, breakMin: 0 }, at(9, 30));
+  render(<Shell />);
+  expect(await screen.findByRole('dialog', { name: "Qu'as-tu accompli ?" })).toBeInTheDocument();
+  expect(screen.queryByRole('timer')).not.toBeInTheDocument();
+  expect(screen.queryByText('Pause')).not.toBeInTheDocument();
+});
