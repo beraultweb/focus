@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ensureOccurrences } from '../data/recurrence';
 import { setTaskProject, useProjects } from '../data/projects';
 import { deleteTask, setPriority, updateTask } from '../data/tasks';
@@ -8,6 +8,7 @@ import { nextReminder } from '../../supabase/functions/_shared/reminders.ts';
 import { useSettings } from '../data/settings';
 import { formatDuration, formatNextReminder } from '../lib/format';
 import { useNow } from '../lib/useToday';
+import { accountHasPush } from '../push/push';
 import { Button, Chip, CoachMessage } from '../ui/encre';
 import { PRIORITY_LIMIT_TEXT, starTask, usePriorityNotice } from './priorityNotice';
 import { RecurrenceField } from './RecurrenceField';
@@ -24,6 +25,15 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
   // The field's own text: saved when the field is left (see DeadlineField).
   const [deadline, setDeadline] = useState(task.deadlineAt ? toLocalInput(task.deadlineAt) : '');
   const refused = usePriorityNotice();
+  // No device gets the reminders: the sheet says so rather than promise one.
+  const [pushOff, setPushOff] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void accountHasPush().then((has) => live && setPushOff(has === false));
+    return () => {
+      live = false;
+    };
+  }, []);
   const now = useNow();
   const settings = useSettings();
   // Active projects, and the task's own even when it is closed.
@@ -132,7 +142,11 @@ export function TaskSheet({ task, onClose }: { task: Task; onClose: () => void }
             />
             À préparer la veille
           </label>
-          <p className="app-muted">{formatNextReminder(next ?? null, now, settings.timezone)}</p>
+          <p className="app-muted">
+            {pushOff
+              ? 'Pas de rappel : les notifications ne sont activées sur aucun appareil.'
+              : formatNextReminder(next ?? null, now, settings.timezone)}
+          </p>
         </>
       )}
 

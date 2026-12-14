@@ -1,4 +1,4 @@
-import { supabase } from '../auth/supabase';
+import { isConfigured, supabase } from '../auth/supabase';
 import { canEnablePush } from './device';
 
 export type PushState = 'unsupported' | 'off' | 'denied' | 'on';
@@ -32,6 +32,22 @@ async function save(sub: PushSubscription): Promise<void> {
   );
   if (error && MISSING_TABLE.includes(error.code)) throw new NotSetUp();
   if (error) throw error;
+}
+
+/**
+ * Whether any device of the account gets the reminders (a subscription on the server): false
+ * when none does, null when the server cannot be asked (offline, not set up).
+ */
+export async function accountHasPush(): Promise<boolean | null> {
+  if (!isConfigured) return null;
+  try {
+    const { count, error } = await supabase
+      .from('push_subscriptions')
+      .select('id', { count: 'exact', head: true });
+    return error || count === null ? null : count > 0;
+  } catch {
+    return null;
+  }
 }
 
 export async function pushState(): Promise<PushState> {

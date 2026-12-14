@@ -159,3 +159,75 @@ describe('planned_on: the first day a task was planned for', () => {
     expect(await planned(b.id)).toBe(localDate());
   });
 });
+
+describe('planned_on, cleanup: a task deliberately planned for a later day starts over', () => {
+  const planned = async (id: string) => (await db.tasks.get(id))!.plannedOn;
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 10, 10, 0)); // 10 December
+  });
+  afterEach(() => vi.useRealTimers());
+
+  test('moved to a later day by hand, it counts from that day', async () => {
+    const { moveTask, updateTask } = await import('./tasks');
+    const a = await createTask({ title: 'Rapport', date: '2026-12-01' });
+    await updateTask(a.id, { date: '2026-12-20' });
+    expect(await planned(a.id)).toBe('2026-12-20');
+    const b = await createTask({ title: 'Devis', date: '2026-12-10' });
+    await moveTask(b.id, '2026-12-18');
+    expect(await planned(b.id)).toBe('2026-12-18');
+  });
+
+  test('postponed, or brought to today, it still counts from its first day', async () => {
+    const { moveTask, updateTask } = await import('./tasks');
+    const a = await createTask({ title: 'Rapport', date: '2026-12-01' });
+    await moveTask(a.id, '2026-12-11', { postponed: true });
+    expect(await planned(a.id)).toBe('2026-12-01');
+    const b = await createTask({ title: 'Devis', date: '2026-12-02' });
+    await updateTask(b.id, { date: '2026-12-10' });
+    expect(await planned(b.id)).toBe('2026-12-02');
+  });
+});
+
+test('a change that changes nothing writes nothing (a finished session paused or stopped)', async () => {
+  const { finishFocus, pauseFocus, startFocus, stopFocus } = await import('./focus');
+  const s = await startFocus({ taskIds: [], plannedMin: 25, breakMin: 5 });
+  await finishFocus(s.id, { doneTaskIds: [], note: null });
+  const before = await db.outbox.count();
+  const stamp = (await db.focusSessions.get(s.id))!.clientUpdatedAt;
+  await pauseFocus(s.id);
+  await stopFocus(s.id);
+  expect(await db.outbox.count()).toBe(before);
+  expect((await db.focusSessions.get(s.id))!.clientUpdatedAt).toBe(stamp);
+});
+
+test('a session replaced by one started on another device stops where the new one began', async () => {
+  const { focusMinutesOn, stopSuperseded } = await import('./focus');
+  const { saveRow } = await import('./write');
+  const t0 = new Date(2026, 11, 10, 9, 0);
+  const row = (id: string, start: Date) => ({
+    id,
+    userId: null,
+    taskIds: [],
+    plannedMin: 50,
+    breakMin: 0,
+    startedAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 50 * 60_000).toISOString(),
+    pausedAt: null,
+    focusS: 0,
+    status: 'running' as const,
+    outcomeNote: null,
+    createdAt: start.toISOString(),
+    updatedAt: null,
+    clientUpdatedAt: start.toISOString(),
+    deletedAt: null,
+  });
+  // The Mac started one at 9:00, the iPhone another at 9:20 without knowing it.
+  await saveRow('focus_sessions', row('mac', t0));
+  await saveRow('focus_sessions', row('iphone', new Date(t0.getTime() + 20 * 60_000)));
+  const now = new Date(t0.getTime() + 40 * 60_000);
+  await stopSuperseded(now);
+  expect(await db.focusSessions.get('mac')).toMatchObject({ status: 'stopped', focusS: 20 * 60 });
+  expect((await db.focusSessions.get('iphone'))!.status).toBe('running');
+  expect(focusMinutesOn('2026-12-10', await db.focusSessions.toArray(), now)).toBe(40);
+});

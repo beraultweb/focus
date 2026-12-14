@@ -125,3 +125,10 @@ test('tokenHash is the hex SHA-256', async () => {
     'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
   );
 });
+
+test('a blocked site is a real domain name', () => {
+  expect(siteDomain('youtube.com.')).toBe('youtube.com');
+  for (const bad of ['a..com', '-a.com', 'a-.com', 'a.-b.com', '.com', 'com.'])
+    expect(siteDomain(bad), bad).toBeNull();
+  expect(siteDomain('my-site.co.uk')).toBe('my-site.co.uk');
+});

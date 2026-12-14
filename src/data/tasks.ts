@@ -48,12 +48,16 @@ async function prioritiesOn(date: string, exceptId?: string): Promise<number> {
 /**
  * The first day a task was planned for: set by its first date, kept when it is pushed back,
  * moved to an earlier date when brought forward, and cleared when it goes back to « Un jour ».
+ * Planned by hand for a day after today, it starts over from that day: the coach counts the days
+ * from when it was meant to be done, and postpones are counted apart (postponed_count).
  */
 export function plannedOnAfter(
   before: { plannedOn: string | null },
   date: string | null,
+  opts: { postponed?: boolean } = {},
 ): string | null {
   if (date === null) return null;
+  if (!opts.postponed && date > localDate()) return date;
   return before.plannedOn && before.plannedOn < date ? before.plannedOn : date;
 }
 
@@ -209,7 +213,7 @@ export async function moveTask(
   const dropStar = await losesStar(before, date);
   return update(id, (t) => ({
     date,
-    plannedOn: plannedOnAfter(t, date),
+    plannedOn: plannedOnAfter(t, date, opts),
     // Planned on a day or sent back to À trier: the task leaves the week it was picked for.
     weekOf: null,
     evening: false,

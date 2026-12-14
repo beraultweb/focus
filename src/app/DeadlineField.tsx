@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useNow } from '../lib/useToday';
 import { IconButton } from '../ui/encre';
 
 /**
@@ -16,6 +17,15 @@ export function DeadlineField({
   onCommit?: (value: string) => void;
 }) {
   const id = useId();
+  const now = useNow();
+  // The field's text is local time, « 2026-12-10T18:00 ».
+  const warning = !value
+    ? null
+    : value.endsWith('T00:00')
+      ? "Minuit, c'est déjà le jour suivant. Pour finir ce soir, choisis 23 h 59 ou plus tôt."
+      : new Date(value).getTime() < now.getTime()
+        ? 'Cette échéance est déjà passée.'
+        : null;
   return (
     <div className="app-field">
       <label htmlFor={id} className="app-field-label">
@@ -42,6 +52,7 @@ export function DeadlineField({
           />
         ) : null}
       </div>
+      {warning ? <p className="app-muted">{warning}</p> : null}
     </div>
   );
 }
